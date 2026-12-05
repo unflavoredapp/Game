@@ -40,15 +40,10 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 | Fame | Earned per kill; locked on the RAGE QUIT death screen |
 | Combat log | Recent kills, conditions, equips shown in the HUD |
 
-## Art (open-source, RotMG-inspired)
+## Art (OpenRealm / GraveBound)
 
-Lo-fi **8×8 / dungeon** look matching classic top-down bullet realms — **not** official RotMG assets.
+Primary sprites come from **[openrealm-legacy](https://github.com/ruusey/openrealm-legacy)** / GraveBound game-data
+(classes, enemies, tiles, portals, projectiles) — used with permission of the copyright holder.
+Sheets live in `assets/openrealm/` (see `ATTRIBUTION.md` there).
 
-| Pack | Use |
-|------|-----|
-| [doomista — RotMG Inspired Characters](https://opengameart.org/content/rotmg-insipired-character-pack) | Player classes |
-| [Glacialan — 8×8 Characters](https://opengameart.org/content/8x8-character-and-sprite-sheet) | Enemies / gods |
-| [patvanmackelberg — 8×8 Char Pack](https://opengameart.org/content/8x8-character-pack) | Item icons |
-| [Shade — Puny Dungeon](https://opengameart.org/content/16x16-puny-dungeon-tileset) | Floors, walls, torches, portals, shots |
-
-All **CC0**. Sheets in `assets/open/` — see `ATTRIBUTION.md`. Rendered with nearest-neighbor scaling.
+Older CC0 packs remain under `assets/open/` as fallbacks but are no longer wired into the renderer.

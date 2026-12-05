@@ -2,6 +2,7 @@ import { CLASSES, RARITY_COLOR } from "./config.js";
 import { CONDITIONS } from "./conditions.js";
 import { useBagItem } from "./entities.js";
 import { Game } from "./game.js";
+import { loadAssets, getPlayerSprite } from "./sprites.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,14 +21,30 @@ function show(name) {
   $("run-meta").hidden = name !== "play";
 }
 
-function renderClasses() {
+async function renderClasses() {
   const grid = $("class-grid");
   grid.innerHTML = "";
+  try {
+    await loadAssets();
+  } catch (err) {
+    console.warn(err);
+  }
   for (const c of CLASSES) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "class-card";
-    btn.innerHTML = `
+    const spr = getPlayerSprite(c.color, c.accent, 0, 0, c.id);
+    const icon = document.createElement("canvas");
+    icon.width = spr.width;
+    icon.height = spr.height;
+    icon.className = "class-icon";
+    icon.style.imageRendering = "pixelated";
+    icon.style.width = "48px";
+    icon.style.height = "48px";
+    icon.getContext("2d").drawImage(spr, 0, 0);
+    btn.appendChild(icon);
+    const body = document.createElement("div");
+    body.innerHTML = `
       <h3 style="color:${c.color}">${c.name}</h3>
       <p>${c.blurb}</p>
       <ul>
@@ -37,6 +54,7 @@ function renderClasses() {
         <li><span>ABL</span> ${c.ability}</li>
       </ul>
     `;
+    btn.appendChild(body);
     btn.addEventListener("click", () => startRun(c.id));
     grid.appendChild(btn);
   }
@@ -56,7 +74,7 @@ let lastPlayer = null;
 async function startRun(classId) {
   lastClass = classId;
   show("play");
-  showToast("Loading CC0 RotMG-style sprites…");
+  showToast("Loading OpenRealm sprites…");
   await game.start(classId);
 }
 

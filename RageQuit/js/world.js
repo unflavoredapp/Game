@@ -511,7 +511,8 @@ export class World {
   }
 
   float(x, y, text, color) {
-    this.floats.push({ x, y, text: String(text), color, age: 0, life: 0.7 });
+    // Start well above nameplate so numbers don't cover heads / labels
+    this.floats.push({ x: x + (Math.random() * 10 - 5), y: y - 48, text: String(text), color, age: 0, life: 0.9 });
   }
 
   updateFloats(dt) {
@@ -606,20 +607,30 @@ export function drawWorld(ctx, world) {
       const bob = attackFrame ? -1 : 0;
       drawSprite(ctx, canvas, p.x, p.y, { bob });
     }
-    // nameplate + bars (RotMG-ish)
-    ctx.fillStyle = "rgba(236,239,241,0.95)";
-    ctx.font = "bold 10px 'IBM Plex Mono', monospace";
+    // nameplate + bars (RotMG / OreoBound-ish)
     ctx.textAlign = "center";
-    ctx.fillText(`${p.className}  Lv${p.level}`, p.x, p.y - 36);
+    ctx.font = "bold 11px 'IBM Plex Mono', monospace";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    ctx.fillStyle = "#ff5252";
+    ctx.strokeText("ragequit", p.x, p.y - 42);
+    ctx.fillText("ragequit", p.x, p.y - 42);
+    ctx.font = "9px 'IBM Plex Mono', monospace";
+    ctx.fillStyle = "#80deea";
+    ctx.strokeText(`[${p.className}]`, p.x, p.y - 31);
+    ctx.fillText(`[${p.className}]`, p.x, p.y - 31);
     const bw = 36;
     ctx.fillStyle = "#000";
-    ctx.fillRect(p.x - bw / 2, p.y - 30, bw, 3);
-    ctx.fillStyle = "#ef5350";
-    ctx.fillRect(p.x - bw / 2, p.y - 30, bw * (p.hp / p.combat.maxHp), 3);
-    ctx.fillStyle = "#000";
     ctx.fillRect(p.x - bw / 2, p.y - 26, bw, 3);
+    ctx.fillStyle = "#ef5350";
+    ctx.fillRect(p.x - bw / 2, p.y - 26, bw * (p.hp / p.combat.maxHp), 3);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(p.x - bw / 2, p.y - 22, bw, 3);
     ctx.fillStyle = "#42a5f5";
-    ctx.fillRect(p.x - bw / 2, p.y - 26, bw * (p.mp / p.combat.maxMp), 3);
+    ctx.fillRect(p.x - bw / 2, p.y - 22, bw * (p.mp / p.combat.maxMp), 3);
+    ctx.fillStyle = "#ffd54f";
+    ctx.font = "9px 'IBM Plex Mono', monospace";
+    ctx.fillText(`★${p.fame | 0}`, p.x + 28, p.y - 42);
 
     // condition pills
     if (p.conditions?.length) {
