@@ -3,83 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0e1624" />
-  <meta name="description" content="Deskbound — a desktop OS RPG. Relay Market hustles or Reddit/Discord moderation. Your tabs, your lean." />
+  <meta name="theme-color" content="#1a2744" />
+  <meta name="description" content="Deskbound — a Mac desktop OS RPG. Relay Market hustles or Reddit/Discord moderation." />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <title>Deskbound</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <section id="boot" aria-label="Title">
-    <div class="boot-card">
-      <h1 class="brand"><span>Deskbound</span></h1>
-      <p class="tag">Two tabs open. One life. Chase fast money on the Relay — or spend your nights helping people as a Reddit and Discord mod.</p>
+  <!-- macOS-style login -->
+  <section id="boot" aria-label="Login">
+    <div class="login-stage">
+      <div class="login-avatar" aria-hidden="true">
+        <span>D</span>
+      </div>
+      <h1 class="login-name">Deskbound</h1>
+      <p class="login-tag">Two tabs open. One life.</p>
 
-      <div class="paths" aria-hidden="true">
-        <div class="path-chip risk">
-          <div>
-            <strong>Relay Market</strong>
-            <p>Fictional onion flips, courier drops, loud cash, louder heat.</p>
-          </div>
-        </div>
-        <div class="path-chip help">
-          <div>
-            <strong>Mod &amp; help</strong>
-            <p>Clear queues, de-escalate drama, answer the late-night DM.</p>
-          </div>
-        </div>
+      <div class="login-paths" aria-hidden="true">
+        <span class="login-chip risk">Relay Market</span>
+        <span class="login-chip help">Mod &amp; help</span>
       </div>
 
-      <label for="player-name">Handle</label>
-      <input id="player-name" type="text" maxlength="18" placeholder="e.g. nightshift" autocomplete="off" />
+      <label class="visually-hidden" for="player-name">Handle</label>
+      <input id="player-name" type="text" maxlength="18" placeholder="Enter handle" autocomplete="off" />
 
-      <button type="button" class="btn btn-primary" id="start-btn">Boot desktop</button>
-      <p class="disclaimer">Game fiction only. Relay listings are not real markets or instructions.</p>
+      <button type="button" class="btn-login" id="start-btn">Log In</button>
+      <p class="disclaimer">Game fiction only. Relay is not a real market.</p>
+    </div>
+    <div class="login-bar">
+      <span class="apple-logo" aria-hidden="true"></span>
+      <span id="login-clock">Fri 11:50 PM</span>
+      <span class="login-os">Tahoe</span>
     </div>
   </section>
 
-  <section id="desktop" aria-label="Desktop">
-    <header class="topbar">
-      <div class="brand-mini">Deskbound</div>
-      <div class="stats" aria-live="polite">
-        <span class="stat" data-k="cash">Cash <b>$0</b></span>
-        <span class="stat" data-k="heat">Heat <b>0</b></span>
-        <span class="stat" data-k="rep">Rep <b>0</b></span>
-        <span class="stat" data-k="stress">Stress <b>0</b></span>
-        <span class="stat" data-k="energy">Energy <b>0</b></span>
-        <span class="stat">Day <b id="stat-day">1</b></span>
+  <section id="desktop" aria-label="macOS Desktop">
+    <header class="menubar" role="menubar">
+      <div class="menubar-left">
+        <button type="button" class="apple-menu" title="Apple" aria-label="Apple menu"><span class="apple-logo" aria-hidden="true"></span></button>
+        <span class="menu-app" id="menu-app">Finder</span>
+        <nav class="menu-items" aria-label="Menus">
+          <span>File</span>
+          <span>Edit</span>
+          <span>View</span>
+          <span>Go</span>
+          <span>Window</span>
+          <span>Help</span>
+        </nav>
+      </div>
+      <div class="menubar-right">
+        <div class="menubar-stats" aria-live="polite">
+          <span class="stat" data-k="cash" title="Cash"><b>$0</b></span>
+          <span class="stat" data-k="heat" title="Heat">H <b>0</b></span>
+          <span class="stat" data-k="rep" title="Reputation">R <b>0</b></span>
+          <span class="stat" data-k="stress" title="Stress">S <b>0</b></span>
+          <span class="stat" data-k="energy" title="Energy">E <b>0</b></span>
+          <span class="stat" title="Day">Day <b id="stat-day">1</b></span>
+        </div>
+        <div class="status-icons" aria-hidden="true">
+          <span class="status-wifi" title="Wi‑Fi">⌁</span>
+          <span class="status-batt" title="Battery">▣</span>
+        </div>
+        <span class="menubar-clock" id="clock">Fri 11:50 PM</span>
+        <span class="menubar-user" id="user-pill">guest</span>
       </div>
     </header>
 
     <div class="desktop-stage">
+      <div class="wallpaper" aria-hidden="true"></div>
+
       <div class="icon-grid" id="icon-grid"></div>
 
-      <aside class="lean-meter" aria-label="Path lean">
+      <aside class="widget lean-meter" aria-label="Path lean">
+        <div class="widget-title">Path lean</div>
         <div class="row"><span>Ghost</span><span>Guide</span></div>
         <div class="lean-track"><div class="lean-knob" id="lean-knob" style="left: 50%"></div></div>
       </aside>
 
       <div class="window" id="app-window" role="dialog" aria-modal="true" aria-labelledby="win-title">
         <div class="window-chrome">
-          <div class="dots">
-            <button type="button" id="win-close" title="Close" aria-label="Close window"></button>
-            <span></span><span></span>
+          <div class="traffic">
+            <button type="button" class="tl close" id="win-close" title="Close" aria-label="Close"></button>
+            <button type="button" class="tl minimize" title="Minimize" aria-label="Minimize" id="win-min"></button>
+            <button type="button" class="tl zoom" title="Zoom" aria-label="Zoom" id="win-zoom"></button>
           </div>
           <h2 id="win-title">App</h2>
+          <div class="chrome-spacer"></div>
         </div>
+        <div class="window-toolbar" id="win-toolbar" hidden></div>
         <div class="window-body" id="win-body"></div>
       </div>
 
       <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     </div>
 
-    <footer class="taskbar">
-      <span class="pill" id="user-pill">guest</span>
-      <span class="pill">14-day run</span>
-      <span class="clock" id="clock">Day 1 · 09:04</span>
+    <footer class="dock" aria-label="Dock">
+      <div class="dock-inner" id="dock"></div>
     </footer>
   </section>
 
@@ -89,7 +108,7 @@
       <h1 id="ending-title">Ending</h1>
       <p id="ending-body"></p>
       <div class="ending-stats bank-grid" id="ending-stats"></div>
-      <button type="button" class="btn btn-primary" id="restart-btn">Reboot</button>
+      <button type="button" class="btn-login" id="restart-btn">Log Out</button>
     </div>
   </section>
 

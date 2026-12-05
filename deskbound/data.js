@@ -14,16 +14,36 @@ window.DESKBOUND = {
     name: "guest",
   },
 
+  /** Finder-style desktop folders (subset). */
   desktopIcons: [
-    { id: "browser", label: "Browser", glyph: "◈" },
+    { id: "notes", label: "Notes", glyph: "☰" },
+    { id: "bank", label: "Bank", glyph: "$" },
+  ],
+
+  /** macOS Tahoe Dock apps — Liquid Glass icons. */
+  dockApps: [
+    { id: "browser", label: "Safari", glyph: "◎" },
     { id: "relay", label: "Relay", glyph: "◌" },
     { id: "discord", label: "Discord", glyph: "◈" },
     { id: "reddit", label: "Reddit", glyph: "◉" },
     { id: "mail", label: "Mail", glyph: "✉" },
+    { id: "notes", label: "Notes", glyph: "☰" },
     { id: "bank", label: "Bank", glyph: "$" },
-    { id: "notes", label: "Notes", glyph: "≡" },
+    { id: "sep", label: "", glyph: "" },
     { id: "sleep", label: "Sleep", glyph: "☾" },
   ],
+
+  appTitles: {
+    browser: "Safari",
+    relay: "Relay Market",
+    discord: "Discord",
+    reddit: "Reddit",
+    mail: "Mail",
+    bank: "Bank",
+    notes: "Notes",
+    sleep: "Sleep",
+    finder: "Finder",
+  },
 
   /** Risky money — abstract gray-market fiction, not real instructions. */
   relayListings: [

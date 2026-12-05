@@ -1,6 +1,6 @@
 # Deskbound
 
-A desktop OS RPG. Your life is a wallpaper and a taskbar. Every click leans you toward **fast, risky money** on the fictional Relay Market — or toward **helping people** as a Reddit / Discord moderator.
+A **macOS Tahoe–style** desktop RPG (Liquid Glass menu bar, Dock, and windows). Every click leans you toward **fast, risky money** on the fictional Relay Market — or toward **helping people** as a Reddit / Discord moderator.
 
 ## Play
 
