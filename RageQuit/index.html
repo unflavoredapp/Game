@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAGEQUIT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">RAGEQUIT</div>
+      <div class="topbar-meta" id="run-meta" hidden>
+        <span id="meta-class"></span>
+        <span id="meta-wave"></span>
+        <span id="meta-kills"></span>
+        <span id="meta-fame"></span>
+      </div>
+    </header>
+
+    <main id="stage">
+      <section class="screen" id="screen-title" data-active="true">
+        <div class="title-atmosphere" aria-hidden="true"></div>
+        <div class="title-block">
+          <p class="eyebrow">OpenRealm / GraveBound 8×8 sprites · bullet realm</p>
+          <h1 class="logo">RAGEQUIT</h1>
+          <p class="tagline">Nexus. Portal. Gods. Fame. Rage.</p>
+          <div class="cta-row">
+            <button class="cta" id="btn-enter" type="button">Choose Class</button>
+            <button class="cta cta-ghost" id="btn-editor" type="button">Edit Dungeons</button>
+          </div>
+          <p class="hint">WASD move · mouse shoot · Space ability · custom dungeon editor</p>
+        </div>
+      </section>
+
+      <section class="screen screen-editor" id="screen-editor" hidden>
+        <div class="editor-shell">
+          <header class="editor-toolbar">
+            <div class="editor-title-block">
+              <label class="sr-only" for="ed-name">Dungeon name</label>
+              <input id="ed-name" class="ed-name" type="text" maxlength="48" value="AdminsOnly Hall" />
+              <span id="ed-meta" class="ed-meta">32×32</span>
+              <span id="ed-status" class="ed-status">Ready</span>
+            </div>
+            <div class="editor-actions">
+              <button type="button" class="ed-btn" id="ed-new">New</button>
+              <button type="button" class="ed-btn" id="ed-hall">Seed Hall</button>
+              <button type="button" class="ed-btn" id="ed-save">Save Hall</button>
+              <button type="button" class="ed-btn" id="ed-export">Export JSON</button>
+              <label class="ed-btn ed-file">
+                Import
+                <input id="ed-import" type="file" accept="application/json,.json" hidden />
+              </label>
+              <button type="button" class="ed-btn danger" id="ed-delete">Delete</button>
+              <button type="button" class="ed-btn primary" id="ed-play">Playtest</button>
+              <button type="button" class="ed-btn" id="ed-back">Back</button>
+            </div>
+          </header>
+
+          <div class="editor-body">
+            <aside class="editor-side">
+              <label>Dungeon list</label>
+              <select id="ed-list" size="6"></select>
+
+              <label>Layer</label>
+              <select id="ed-layer">
+                <option value="0">0 — Ground</option>
+                <option value="1">1 — Collision (Objects)</option>
+              </select>
+
+              <label>Brush</label>
+              <div class="ed-brushes" id="ed-brushes"></div>
+
+              <label>Size <span id="ed-brush-label">1</span></label>
+              <input id="ed-brush-size" type="range" min="1" max="5" value="1" />
+
+              <label class="ed-check"><input type="checkbox" id="ed-grid" checked /> Grid</label>
+
+              <label>Resize</label>
+              <div class="ed-resize">
+                <input id="ed-w" type="number" min="8" max="64" value="32" />
+                <span>×</span>
+                <input id="ed-h" type="number" min="8" max="64" value="32" />
+                <button type="button" class="ed-btn" id="ed-resize">Resize</button>
+              </div>
+
+              <button type="button" class="ed-btn" id="ed-fill">Fill Layer</button>
+              <p class="ed-help">LMB paint · RMB / Shift erase · Save then Playtest. Active dungeon is used in Choose Class runs.</p>
+            </aside>
+            <div class="editor-canvas-wrap">
+              <canvas id="editor-canvas" width="720" height="560"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="screen-class" hidden>
+        <div class="class-wrap">
+          <h2>Select class</h2>
+          <p class="sub">RotMG-style loadouts. One life per realm run.</p>
+          <div class="class-grid" id="class-grid"></div>
+          <button class="cta cta-ghost" id="btn-back-title" type="button">Back</button>
+        </div>
+      </section>
+
+      <section class="screen screen-play" id="screen-play" hidden>
+        <canvas id="game" width="800" height="600"></canvas>
+        <aside class="hud" id="hud">
+          <div class="stat">
+            <label>HP</label>
+            <div class="bar"><i id="hp-fill"></i></div>
+            <span id="hp-text">100/100</span>
+          </div>
+          <div class="stat">
+            <label>MP</label>
+            <div class="bar bar-mp"><i id="mp-fill"></i></div>
+            <span id="mp-text">100/100</span>
+          </div>
+          <div class="stat">
+            <label>XP</label>
+            <div class="bar bar-xp"><i id="xp-fill"></i></div>
+            <span id="xp-text">Lv 1</span>
+          </div>
+
+          <div class="stat-grid" id="stat-grid">
+            <div><label>ATT</label><b id="stat-att">0</b></div>
+            <div><label>DEF</label><b id="stat-def">0</b></div>
+            <div><label>SPD</label><b id="stat-spd">0</b></div>
+            <div><label>DEX</label><b id="stat-dex">0</b></div>
+            <div><label>VIT</label><b id="stat-vit">0</b></div>
+            <div><label>WIS</label><b id="stat-wis">0</b></div>
+          </div>
+
+          <div class="gear">
+            <label>Equipment</label>
+            <ul id="gear-list"></ul>
+          </div>
+          <div class="gear bag">
+            <label>Bag <em>click to use</em></label>
+            <ul id="bag-list"></ul>
+          </div>
+          <div class="conditions" id="conditions"></div>
+          <div class="combat-log">
+            <label>Combat Log</label>
+            <ul id="combat-log"></ul>
+          </div>
+        </aside>
+        <div class="toast" id="toast" hidden></div>
+      </section>
+
+      <section class="screen" id="screen-death" hidden>
+        <div class="death-block">
+          <p class="eyebrow rage">you died</p>
+          <h2 class="death-title">RAGE QUIT</h2>
+          <p class="death-cause" id="death-cause">Slain by something mean.</p>
+          <ul class="death-stats" id="death-stats"></ul>
+          <div class="death-actions">
+            <button class="cta" id="btn-again" type="button">Queue Again</button>
+            <button class="cta cta-ghost" id="btn-menu" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Art from OpenRealm / GraveBound (ruusey) · see assets/openrealm/ATTRIBUTION.md</span>
+    </footer>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
