@@ -1,0 +1,27 @@
+{
+  "name": "gamma",
+  "version": "1.0.0",
+  "description": "Gamma — gamified IPA OTA sideload installer with real itms-services installs",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "ipa",
+    "ota",
+    "sideload",
+    "ios",
+    "gamma"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.5.0",
+    "plist": "^3.1.0",
+    "qrcode": "^1.5.4"
+  }
+}

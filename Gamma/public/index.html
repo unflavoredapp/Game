@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0a120e" />
+    <meta name="color-scheme" content="dark" />
+    <title>GAMMA — OTA drops</title>
+    <meta
+      name="description"
+      content="Gamma: real IPA over-the-air installs, wrapped as a courier game with achievements."
+    />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Sora:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="grid-glow" aria-hidden="true"></div>
+
+    <header class="hud-top">
+      <a class="mark" href="/">
+        <img src="/icon.svg" width="28" height="28" alt="" />
+        <span>GAMMA</span>
+      </a>
+      <div class="player-chip" id="player-chip">
+        <span class="lvl" id="lvl">L1</span>
+        <div class="xp-wrap">
+          <div class="xp-bar"><i id="xp-fill"></i></div>
+          <span id="xp-label">0 / 150 XP</span>
+        </div>
+        <button type="button" class="callsign-btn" id="edit-callsign" title="Set callsign">
+          <span id="callsign">RECRUIT</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" id="top">
+        <div class="hero-field" aria-hidden="true">
+          <div class="radar"></div>
+          <div class="particle p1"></div>
+          <div class="particle p2"></div>
+          <div class="particle p3"></div>
+        </div>
+        <div class="hero-copy">
+          <p class="eyebrow">Courier clearance</p>
+          <h1 class="brand-hero">GAMMA</h1>
+          <p class="lede">
+            Arm a signed IPA. Safari installs it over the air. Earn drops,
+            XP, and hangar badges for real payloads.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="#hangar">Arm a drop</a>
+            <a class="btn ghost" href="#achievements">Achievements</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="hangar" id="hangar">
+        <div class="section-head">
+          <h2>Hangar</h2>
+          <p>Upload a device-signed <code>.ipa</code>. Gamma writes the OTA manifest and an <code>itms-services</code> install link.</p>
+        </div>
+
+        <form id="upload-form" class="dropzone" autocomplete="off">
+          <input
+            id="ipa-input"
+            name="ipa"
+            type="file"
+            accept=".ipa,application/octet-stream"
+            required
+            hidden
+          />
+          <button type="button" class="dz-hit" id="dz-hit">
+            <span class="dz-glyph" aria-hidden="true">⊕</span>
+            <span class="dz-title">Drop IPA to arm</span>
+            <span class="dz-sub">or tap to browse · up to 500&nbsp;MB · Ad Hoc / Enterprise / Dev signed</span>
+          </button>
+          <div class="dz-file" id="dz-file" hidden>
+            <span id="dz-name"></span>
+            <button type="submit" class="btn primary">Arm payload</button>
+          </div>
+          <p class="status" id="upload-status" role="status"></p>
+        </form>
+
+        <div class="armed" id="armed" hidden>
+          <h3>Payload armed</h3>
+          <dl class="meta" id="armed-meta"></dl>
+          <div class="armed-actions">
+            <a class="btn primary" id="install-link" href="#">Install on iPhone</a>
+            <button type="button" class="btn ghost" id="copy-link">Copy link</button>
+            <a class="btn ghost" id="ipa-dl" href="#" download>Download IPA</a>
+          </div>
+          <p class="hint" id="https-hint"></p>
+          <div class="qr-wrap" id="qr-wrap" hidden>
+            <canvas id="qr" width="160" height="160" aria-label="Install QR"></canvas>
+            <p>Scan with Camera → open in Safari</p>
+          </div>
+        </div>
+
+        <div class="drops-head">
+          <h3>Live drops</h3>
+          <button type="button" class="text-btn" id="refresh-drops">Refresh</button>
+        </div>
+        <div id="drops" class="drops" aria-live="polite"></div>
+      </section>
+
+      <section class="achievements" id="achievements">
+        <div class="section-head">
+          <h2>Achievements</h2>
+          <p>Unlocks stick to your callsign on this relay.</p>
+        </div>
+        <div id="achieve-grid" class="achieve-grid"></div>
+      </section>
+
+      <section class="howto" id="howto">
+        <div class="section-head">
+          <h2>How OTA works</h2>
+          <p>Real Apple wireless install — not a mock.</p>
+        </div>
+        <ol class="steps">
+          <li>Sign the IPA for the target device (Ad Hoc with UDID, Development, or Enterprise).</li>
+          <li>Arm it here. Gamma parses <code>Info.plist</code> and serves a plist manifest.</li>
+          <li>Open the install link in <strong>Safari</strong> on the iPhone (HTTPS required).</li>
+          <li>Trust the developer / enable Developer Mode if iOS asks.</li>
+        </ol>
+      </section>
+    </main>
+
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+    <dialog id="callsign-dialog">
+      <form method="dialog" id="callsign-form">
+        <h3>Lock callsign</h3>
+        <input
+          id="callsign-input"
+          maxlength="24"
+          placeholder="e.g. NIGHTFALL"
+          autocomplete="nickname"
+        />
+        <div class="dialog-actions">
+          <button value="cancel" class="btn ghost">Cancel</button>
+          <button value="ok" class="btn primary" id="save-callsign">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <footer class="foot">
+      <span>GAMMA</span>
+      <span class="sep">·</span>
+      <a href="/health">health</a>
+      <span class="sep">·</span>
+      <span>OTA needs Safari + HTTPS</span>
+    </footer>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
