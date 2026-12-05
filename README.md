@@ -1,5 +1,4 @@
 # Game
 
-Contains the audited **DELvEKBot** phone worker (`DELvEKBot/`).
-
-See [`DELvEKBot/README.md`](DELvEKBot/README.md) for install, contract, and audit fixes.
+- **[Deskbound](deskbound/)** — desktop OS RPG: Relay Market hustles vs Reddit/Discord moderation
+- **[DELvEKBot](DELvEKBot/)** — audited phone worker (install, contract, audit notes in its README)
