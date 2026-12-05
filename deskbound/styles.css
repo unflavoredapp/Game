@@ -69,7 +69,7 @@ input {
 }
 
 .boot-card {
-  width: min(440px, 100%);
+  width: min(480px, 100%);
   text-align: left;
   animation: rise 0.7s ease both;
 }
@@ -77,11 +77,12 @@ input {
 .boot-card .brand {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(2.4rem, 7vw, 3.4rem);
+  font-size: clamp(2.2rem, 6.5vw, 3rem);
   letter-spacing: -0.03em;
   line-height: 1.05;
   margin-bottom: 12px;
   overflow: visible;
+  max-width: 100%;
 }
 
 .boot-card .brand span {
