@@ -1,581 +1,221 @@
 /**
- * Higher-detail RotMG-style 2D pixel sprites.
- * Tiny grids → scaled canvases with imageSmoothingEnabled=false.
+ * Open-source RotMG-inspired 8×8 / lo-fi sprites (CC0).
+ * See assets/open/ATTRIBUTION.md
  */
 
+const SCALE_CHAR = 4; // 8px → 32px (RotMG client feel)
+const SCALE_TILE = 2; // 16px → 32px world tiles
+
+/** @type {Record<string, HTMLImageElement>} */
+const images = {};
+let ready = false;
 const cache = new Map();
 
-function bake(key, rows, palette, scale = 3) {
+export const ASSET_PATHS = {
+  rotmg: "assets/open/rotmg_chars.png",
+  glacialan: "assets/open/glacialan_chars.png",
+  charpack: "assets/open/charpack8.png",
+  dungeon: "assets/open/puny_dungeon.png",
+};
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+export async function loadAssets() {
+  if (ready) return;
+  const entries = Object.entries(ASSET_PATHS);
+  const loaded = await Promise.all(entries.map(([, src]) => loadImage(src)));
+  entries.forEach(([key], i) => {
+    images[key] = loaded[i];
+  });
+  ready = true;
+}
+
+export function assetsReady() {
+  return ready;
+}
+
+function bake(key, drawFn, w, h) {
   if (cache.has(key)) return cache.get(key);
-  const h = rows.length;
-  const w = Math.max(...rows.map((r) => r.length));
   const c = document.createElement("canvas");
-  c.width = w * scale;
-  c.height = h * scale;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext("2d");
   ctx.imageSmoothingEnabled = false;
-  for (let y = 0; y < h; y++) {
-    const row = rows[y].padEnd(w, ".");
-    for (let x = 0; x < w; x++) {
-      const ch = row[x];
-      if (!ch || ch === "." || ch === " ") continue;
-      const color = palette[ch];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(x * scale, y * scale, scale, scale);
-    }
-  }
+  drawFn(ctx);
   cache.set(key, c);
   return c;
 }
 
-function shade(hex, amt) {
-  const n = hex.replace("#", "");
-  const full = n.length === 3 ? n.split("").map((c) => c + c).join("") : n;
-  const num = parseInt(full, 16);
-  let r = (num >> 16) + amt;
-  let g = ((num >> 8) & 0xff) + amt;
-  let b = (num & 0xff) + amt;
-  r = Math.max(0, Math.min(255, r));
-  g = Math.max(0, Math.min(255, g));
-  b = Math.max(0, Math.min(255, b));
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+function slice(sheet, sx, sy, sw, sh, scale, key, opts = {}) {
+  const { flipX = false, chroma = null } = opts;
+  return bake(
+    key,
+    (ctx) => {
+      if (flipX) {
+        ctx.translate(sw * scale, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(sheet, sx, sy, sw, sh, 0, 0, sw * scale, sh * scale);
+      if (chroma) {
+        const id = ctx.getImageData(0, 0, sw * scale, sh * scale);
+        const d = id.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] === chroma[0] && d[i + 1] === chroma[1] && d[i + 2] === chroma[2]) d[i + 3] = 0;
+        }
+        ctx.putImageData(id, 0, 0);
+      }
+    },
+    sw * scale,
+    sh * scale
+  );
 }
+
+/** doomista RotMG-inspired pack indices */
+const CLASS_INDEX = {
+  knight: 1, // yellow paladin / knight
+  archer: 3, // teal ranger with bow
+  wizard: 2, // red hooded mage
+  priest: 0, // green adventurer stand-in
+};
 
 export function dirFromAngle(angle) {
   const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   return Math.round(a / (Math.PI / 2)) % 4;
 }
 
-function playerPalette(body, accent) {
-  return {
-    B: body,
-    b: shade(body, -45),
-    D: shade(body, -70),
-    A: accent,
-    a: shade(accent, -35),
-    S: "#f0c8a0",
-    s: "#c48a5a",
-    E: "#1a120c",
-    O: "#3e2723",
-    o: "#5d4037",
-    W: "#eceff1",
-    M: "#ffd54f",
-    m: "#ffb300",
-    R: "#ef5350",
-    C: "#90caf9",
-    G: "#aed581",
-    X: "#b0bec5",
-    Y: "#ffe082",
-  };
+export function getPlayerSprite(_body, _accent, dir, frame = 0, classId = "knight") {
+  const sheet = images.rotmg;
+  if (!sheet) return placeholder(32);
+  const n = CLASS_INDEX[classId] ?? 1;
+  const sx = n * 68 + 2;
+  const sy = 2;
+  const flipX = dir === 2;
+  const bobKey = frame % 2;
+  return slice(sheet, sx, sy, 66, 66, 0.55, `p:${classId}:${dir}:${bobKey}`, { flipX });
+  // 66 * 0.55 ≈ 36px — readable RotMG-ish size
 }
 
-/** 16-wide detailed player sheets with class weapon silhouettes */
-const PLAYER = {
-  down: [
-    "......OOOOOO......",
-    ".....OSSSSSSO.....",
-    "....OSESSESESO....",
-    "....OSSSSSSSSO....",
-    ".....OSSSSSSO.....",
-    "......BBBBBB......",
-    "....BBBBBBBBBB....",
-    "...BBBABABAABBB...",
-    "...BBBBBBBBBBBB...",
-    "...BBBBBBBBBBBB...",
-    "....BBBBDBBBBB....",
-    ".....BB....BB.....",
-    ".....bb....bb.....",
-    ".....DD....DD.....",
-  ],
-  up: [
-    "......OOOOOO......",
-    ".....OSSSSSSO.....",
-    "....OSSSSSSSSO....",
-    "....OSSSSSSSSO....",
-    ".....OSSSSSSO.....",
-    "......BBBBBB......",
-    "....BBBBBBBBBB....",
-    "...BBBBBBBBBBBB...",
-    "...BBBBBBBBBBBB...",
-    "...BBBBBBBBBBBB...",
-    "....BBBBDBBBBB....",
-    ".....BB....BB.....",
-    ".....bb....bb.....",
-    ".....DD....DD.....",
-  ],
-  side: [
-    "......OOOO........",
-    ".....OSSSSO.......",
-    "....OSESSSO.......",
-    "....OSSSSSO.......",
-    ".....OSSSSO.......",
-    "......BBBB........",
-    "....BBBBBBB.......",
-    "...BBBABBBB.......",
-    "...BBBBBBBB.......",
-    "...BBBBBBBB.......",
-    "....BBBDBBB.......",
-    ".....BB..BB.......",
-    ".....bb..bb.......",
-    ".....DD..DD.......",
-  ],
-};
-
-const WEAPON_OVERLAY = {
-  knight: {
-    0: ["................YY", "...............Ym.", "..............Ym..", ".............Ym...", "............XX...."],
-    1: [".........Y........", ".........Y........", ".........m........", ".........X........", ".........X........"],
-    2: ["YY................", ".mY...............", "..mY..............", "...mY.............", "....XX............"],
-    3: [".........Y........", ".........Y........", ".........m........", ".........X........", ".........X........"],
-  },
-  archer: {
-    0: ["................G.", "...............G..", "..............G...", ".............C....", "............C....."],
-    1: ["........G.........", ".......G.G........", "......G...G.......", ".......CCC........"],
-    2: [".G................", "..G...............", "...G..............", "....C.............", ".....C............"],
-    3: ["........G.........", ".......G.G........", "......G...G.......", ".......CCC........"],
-  },
-  wizard: {
-    0: ["................R.", "...............Rm.", "..............Rm..", ".............XX...", "............XX...."],
-    1: [".........R........", ".........m........", ".........R........", ".........X........", ".........X........"],
-    2: [".R................", ".mR...............", "..mR..............", "...XX.............", "....XX............"],
-    3: [".........R........", ".........m........", ".........R........", ".........X........", ".........X........"],
-  },
-  priest: {
-    0: ["................Y.", "...............YW.", "..............YW..", ".............XX...", "............XX...."],
-    1: [".........Y........", ".........W........", ".........Y........", ".........X........", ".........X........"],
-    2: [".Y................", ".WY...............", "..WY..............", "...XX.............", "....XX............"],
-    3: [".........Y........", ".........W........", ".........Y........", ".........X........", ".........X........"],
-  },
-};
-
-function mergeOverlay(baseRows, overlayRows) {
-  const h = Math.max(baseRows.length, overlayRows.length);
-  const w = Math.max(
-    ...baseRows.map((r) => r.length),
-    ...overlayRows.map((r) => r.length)
-  );
-  const out = [];
-  for (let y = 0; y < h; y++) {
-    let row = (baseRows[y] || "").padEnd(w, ".");
-    const ov = (overlayRows[y] || "").padEnd(w, ".");
-    let merged = "";
-    for (let x = 0; x < w; x++) {
-      merged += ov[x] !== "." ? ov[x] : row[x] || ".";
-    }
-    out.push(merged);
-  }
-  return out;
-}
-
-function flipRows(rows) {
-  return rows.map((r) => r.split("").reverse().join(""));
-}
-
-export function getPlayerSprite(body, accent, dir, frame = 0, classId = "knight") {
-  const pal = playerPalette(body, accent);
-  const walk = frame % 2;
-  let rows;
-  if (dir === 1) rows = PLAYER.down.map((r) => r);
-  else if (dir === 3) rows = PLAYER.up.map((r) => r);
-  else rows = PLAYER.side.map((r) => r);
-
-  if (walk) {
-    if (dir === 1 || dir === 3) {
-      rows[11] = rows[11].replace("BB....BB", "bb....BB");
-      rows[12] = rows[12].replace("bb....bb", "BB....bb");
-    } else {
-      rows[11] = rows[11].replace("BB..BB", "bb..BB");
-      rows[12] = rows[12].replace("bb..bb", "BB..bb");
-    }
-  }
-
-  const overlays = WEAPON_OVERLAY[classId] || WEAPON_OVERLAY.knight;
-  let ov = overlays[dir] || overlays[1];
-  if (dir === 2) {
-    rows = flipRows(rows);
-    ov = flipRows(overlays[0]);
-  }
-  rows = mergeOverlay(rows, ov);
-
-  const key = `p2:${body}:${accent}:${dir}:${walk}:${classId}`;
-  return bake(key, rows, pal, 3);
-}
-
-const ENEMY = {
-  pirate: [
-    "......oooooo......",
-    ".....oRRRRRRo.....",
-    "....oREEREERRo....",
-    "....oRRRRRRRRo....",
-    ".....oRRRRRRo.....",
-    "......BBBBBB......",
-    "....BBBWBBWBBB....",
-    "...BBBBBBBBBBBB...",
-    "...BBBBBBBBBBBB...",
-    "....BBB..BBB......",
-    "....bb....bb......",
-    "....DD....DD......",
-  ],
-  snake: [
-    "..................",
-    "......GGGGGG......",
-    "....GGYGGGYGGG....",
-    "...GGEEEEEEGGG....",
-    "...GGGGYGGGGGG....",
-    "....GGGGGGGGGG....",
-    ".....GGGGGGGG.....",
-    "......GG..GG......",
-    ".....GG....GG.....",
-    "....G........G....",
-  ],
-  medusa: [
-    ".Y.Y..Y..Y..Y.Y...",
-    "..G.GGGGGGGG.G....",
-    ".GGGGEEEEEEGGGG...",
-    ".GGGGGGGGGGGGGG...",
-    "..GGGGYGGYGGGG....",
-    "...GGGGGGGGGG.....",
-    "..GGGGGGGGGGGG....",
-    ".GG..GGGGGG..GG...",
-    "G......GG......G..",
-    ".......GG.........",
-  ],
-  djinn: [
-    "......WWWWWW......",
-    "....WWPPPPPPWW....",
-    "...WPPEEEPPEEPW...",
-    "...WPPPPPPPPPPW...",
-    "....WWPPPPPPWW....",
-    ".....WWWWWWWW.....",
-    "....W..WWWW..W....",
-    "...W....WW....W...",
-    "..W......W.....W..",
-    ".W..............W.",
-  ],
-  ent: [
-    ".....DDDDDDDD.....",
-    "...DDGGGGGGGGDD...",
-    "..DDGEGEGEGEGGDD..",
-    "..DDGGGGGGGGGGDD..",
-    "...DDGGGGGGGGDD...",
-    "....DDDDDDDDDD....",
-    "....D..DDDD..D....",
-    "...D...DDDD...D...",
-    "..D....DDDD....D..",
-    ".D.....DDDD.....D.",
-  ],
-  ghost: [
-    "......WWWWWW......",
-    "....WWEEEEEEWW....",
-    "...WWWWWWWWWWWW...",
-    "...WWWWWWWWWWWW...",
-    "...WWWWWWWWWWWW...",
-    "...WW.WWWWWW.WW...",
-    "...W...WWWW...W...",
-    "...W....WW....W...",
-    "..................",
-  ],
-  demon: [
-    "R.....WWWWWW.....R",
-    ".R..WWEEEEEEWW..R.",
-    "..RWWWWWWWWWWWWR..",
-    "...WWWRRRRRRWWW...",
-    "...WWWWWWWWWWWW...",
-    "..WWWWWWWWWWWWWW..",
-    "..W.WWWWWWWWWW.W..",
-    ".W...WWWWWWWW...W.",
-    "W.....WWWWWW.....W",
-    ".......WWWW.......",
-  ],
-};
-
-const ENEMY_PAL = {
-  pirate: {
-    o: "#4e342e",
-    R: "#8d6e63",
-    E: "#1a120c",
-    B: "#6d4c41",
-    W: "#eceff1",
-    b: "#5d4037",
-    D: "#3e2723",
-  },
-  snake: { G: "#7cb342", Y: "#ffee58", E: "#1b5e20" },
-  medusa: { G: "#26a69a", Y: "#66bb6a", E: "#004d40" },
-  djinn: { W: "#b39ddb", P: "#7e57c2", E: "#311b92" },
-  ent: { D: "#5d4037", G: "#558b2f", E: "#1b5e20" },
-  ghost: { W: "#eceff1", E: "#90a4ae" },
-  demon: { W: "#fafafa", E: "#ff7043", R: "#d62828" },
+/** Glacialan 8×8 sheet (16×5). coords are [col,row] */
+const ENEMY_XY = {
+  pirate: [8, 3], // green goblin/orc row
+  snake: [0, 4], // green slime
+  medusa: [12, 2], // horned demon
+  djinn: [14, 2], // purple/blue demon
+  ent: [10, 4], // brown beast
+  ghost: [15, 2], // pale/grey
+  demon: [11, 2], // red demon boss
 };
 
 export function getEnemySprite(type, frame = 0) {
-  const rows = (ENEMY[type] || ENEMY.pirate).map((r) => r);
-  if (frame % 2 && (type === "ghost" || type === "djinn")) {
-    // bob: shift content hint via bottom transparency already; nudge palette flash
-  }
-  return bake(`e2:${type}:${frame % 2}`, rows, ENEMY_PAL[type] || ENEMY_PAL.pirate, 3);
+  const sheet = images.glacialan;
+  if (!sheet) return placeholder(32);
+  const [x, y] = ENEMY_XY[type] || ENEMY_XY.pirate;
+  const scale = type === "demon" || type === "medusa" ? SCALE_CHAR + 1 : SCALE_CHAR;
+  const fx = frame % 2 === 0 ? x : Math.min(15, x + (type === "snake" ? 1 : 0));
+  return slice(sheet, fx * 8, y * 8, 8, 8, scale, `e:${type}:${fx}:${scale}`);
 }
 
-const TILES = {
-  grassA: [
-    "gggggggggggggggg",
-    "gGgggggGgggggggg",
-    "gggggggggggGgggg",
-    "gggGgggggggggggg",
-    "gggggggGgggggGgg",
-    "gGgggggggggggggg",
-    "gggggGggggGggggg",
-    "gggggggggggggggg",
-    "ggGggggggggggGgg",
-    "gggggggGgggggggg",
-    "gggggggggggGgggg",
-    "gGgggggggggggggg",
-    "gggggGgggggggGgg",
-    "ggggggggGggggggg",
-    "gggGgggggggggggg",
-    "gggggggggggggggg",
-  ],
-  grassB: [
-    "gggggggggggggggg",
-    "ggggGgggggggGggg",
-    "ggggggggGggggggg",
-    "gGgggggggggggggg",
-    "ggggggggggGggggg",
-    "gggGggggggggggGg",
-    "gggggggGgggggggg",
-    "gggggggggggggggg",
-    "ggGgggggggGggggg",
-    "gggggggggggggGgg",
-    "gggggGgggggggggg",
-    "ggggggggggGggggg",
-    "gGgggggggggggggg",
-    "ggggggGggggggggg",
-    "gggggggggggGgggg",
-    "gggggggggggggggg",
-  ],
-  path: [
-    "pppppppppppppppp",
-    "pPppppPppppPpppp",
-    "pppppppppppppppp",
-    "ppPppppppPpppppp",
-    "ppppppPppppppPpp",
-    "pPpppppppppppppp",
-    "ppppPppppPpppppp",
-    "pppppppppppppppp",
-    "ppPppppppppPpppp",
-    "ppppppPppppppppp",
-    "pPppppppppPppppp",
-    "ppppPppppppppPpp",
-    "ppppppppPppppppp",
-    "ppPppppppppPpppp",
-    "ppppppPppppppppp",
-    "pppppppppppppppp",
-  ],
-  stone: [
-    "ssssssssssssssss",
-    "sSSSssSsssSSSsss",
-    "sSsssSssssSsssSs",
-    "ssssssSsssssssss",
-    "sSsssssssSssssSs",
-    "ssSsssSssssSssss",
-    "sSsssssssSssSsss",
-    "ssssSsssssssssss",
-    "sSSSsssSsssSSSss",
-    "sSsssSsssssSsssS",
-    "ssssssssSsssssss",
-    "sSsssssSsssssSss",
-    "ssSsssSssssSssss",
-    "sSsssssssSssSsss",
-    "ssssSssssssssSss",
-    "ssssssssssssssss",
-  ],
-  nexus: [
-    "nnnnnnnnnnnnnnnn",
-    "nNNnNNnNNnNNnNnn",
-    "nNnnnnnnnnnnnnNn",
-    "nNnnnGGGGnnnnnNn",
-    "nNnnnGyyGnnnnnNn",
-    "nNnnnGyyGnnnnnNn",
-    "nNnnnGGGGnnnnnNn",
-    "nNnnnnnnnnnnnnNn",
-    "nNnnnnnnnnnnnnNn",
-    "nNnnnGGGGnnnnnNn",
-    "nNnnnGyyGnnnnnNn",
-    "nNnnnGyyGnnnnnNn",
-    "nNnnnGGGGnnnnnNn",
-    "nNnnnnnnnnnnnnNn",
-    "nNNnNNnNNnNNnNnn",
-    "nnnnnnnnnnnnnnnn",
-  ],
-  wall: [
-    "XXXXXXXXXXXXXXXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XxxxxxxxxxxxxxxX",
-    "XxXXxXXxXXxXXxXX",
-    "XXXXXXXXXXXXXXXX",
-  ],
-};
+/** Puny dungeon 16×16, 26 cols */
+function dungeonTile(index, scale = SCALE_TILE) {
+  const sheet = images.dungeon;
+  if (!sheet) return placeholder(32);
+  const cols = 26;
+  const sx = (index % cols) * 16;
+  const sy = Math.floor(index / cols) * 16;
+  return slice(sheet, sx, sy, 16, 16, scale, `dtile:${index}:${scale}`);
+}
 
 export function getTileSprite(kind, variant = 0) {
-  if (kind === "grass") {
-    const rows = variant % 2 === 0 ? TILES.grassA : TILES.grassB;
-    return bake(`t2:grass:${variant % 2}`, rows, { g: "#2e7d32", G: "#43a047" }, 2);
-  }
-  if (kind === "path") return bake("t2:path", TILES.path, { p: "#6d4c41", P: "#8d6e63" }, 2);
-  if (kind === "stone") return bake("t2:stone", TILES.stone, { s: "#546e7a", S: "#78909c" }, 2);
-  if (kind === "nexus") {
-    return bake("t2:nexus", TILES.nexus, { n: "#455a64", N: "#607d8b", G: "#ffd54f", y: "#fff176" }, 2);
-  }
-  if (kind === "wall") return bake("t2:wall", TILES.wall, { X: "#263238", x: "#546e7a" }, 2);
-  return getTileSprite("grass", 0);
+  // Puny Dungeon indices (see numbered sheet): grass 8–15, stone 0–7, walls 142+
+  if (kind === "grass") return dungeonTile(8 + (variant % 4));
+  if (kind === "path") return dungeonTile(34 + (variant % 4));
+  if (kind === "stone") return dungeonTile(2 + (variant % 3));
+  if (kind === "nexus") return dungeonTile(4 + (variant % 2));
+  if (kind === "wall") return dungeonTile(142 + (variant % 3));
+  return dungeonTile(8);
 }
-
-const PROPS = {
-  bush: [
-    "..gggg..",
-    ".gGggGg.",
-    "gGgggGgg",
-    "ggGgggGg",
-    ".ggGGgg.",
-    "..dddd..",
-  ],
-  rock: [
-    "..ssss..",
-    ".sSSSss.",
-    "sSsssSSs",
-    "ssSsssSs",
-    ".ssssss.",
-  ],
-  flower: [
-    "...y....",
-    "..yRy...",
-    "...y....",
-    "...g....",
-    "...g....",
-  ],
-  torch: [
-    "....yy....",
-    "...yoyy...",
-    "..yyooyy..",
-    "...yoy....",
-    "....XX....",
-    "....XX....",
-    "....XX....",
-    "...XXXX...",
-  ],
-};
 
 export function getPropSprite(kind, frame = 0) {
-  if (kind === "torch") {
-    const rows = PROPS.torch.map((r) => r);
-    if (frame % 2) rows[0] = "..y.y...";
-    return bake(`prop:torch:${frame % 2}`, rows, { y: "#ffee58", o: "#ff9800", X: "#5d4037", R: "#ef5350" }, 3);
-  }
-  if (kind === "bush") return bake("prop:bush", PROPS.bush, { g: "#2e7d32", G: "#66bb6a", d: "#5d4037" }, 3);
-  if (kind === "rock") return bake("prop:rock", PROPS.rock, { s: "#78909c", S: "#90a4ae" }, 3);
-  if (kind === "flower") return bake("prop:flower", PROPS.flower, { y: "#ffd54f", R: "#ef5350", g: "#7cb342" }, 3);
-  return getPropSprite("rock");
+  if (kind === "torch") return dungeonTile(16 + (frame % 8), 2);
+  if (kind === "bush") return dungeonTile(10);
+  if (kind === "rock") return dungeonTile(6);
+  if (kind === "flower") return dungeonTile(11);
+  return dungeonTile(10);
 }
 
-const BULLET = {
-  sword: ["..Y..", ".YmY.", "YmYmY", ".YmY.", "..Y.."],
-  arrow: ["..W..", "..W..", ".WCW.", "..C..", "..C.."],
-  bolt: [".MM.", "MRRM", "MRRM", ".MM."],
-  wand: ["..A..", ".AWA.", "AWAWA", ".AWA.", "..A.."],
-  enemy: [".RR.", "RYYR", "RYYR", ".RR."],
-  star: ["..Y..", ".YRY.", "YRYRY", ".YRY.", "..Y.."],
-  ring: [".OOO.", "O...O", "O...O", "O...O", ".OOO."],
-};
-
-export function getBulletSprite(shape, color) {
-  const rows = BULLET[shape] || BULLET.enemy;
-  const pal = {
-    Y: color,
-    m: shade(color, -40),
-    W: "#fffde7",
-    C: shade(color, -30),
-    M: color,
-    R: shade(color, 30),
-    A: color,
-    O: color,
+export function getBulletSprite(shape, _color) {
+  // Puny dungeon projectile strips (vertical beams / fire / void)
+  const map = {
+    sword: 68,
+    arrow: 120,
+    bolt: 94,
+    wand: 69,
+    enemy: 71,
+    star: 97,
+    ring: 74,
   };
-  return bake(`b2:${shape}:${color}`, rows, pal, 2);
+  const idx = map[shape] ?? 71;
+  return dungeonTile(idx, 1);
 }
 
-const ITEM = {
-  weapon: ["..X..", ".Xix.", "XiiiX", ".XiX.", "..X.."],
-  ability: [".YYY.", "YiiiY", "YiiiY", "YiiiY", ".YYY."],
-  armor: [".XXX.", "XiiiX", "XiXiX", "XiiiX", ".XXX."],
-  ring: [".....", ".YYY.", "Y...Y", ".YYY.", "....."],
-  potion: ["..W..", ".WiW.", ".iii.", ".iii.", "..i.."],
-};
-
-export function getItemSprite(color, slot = "weapon") {
-  const rows = ITEM[slot] || ITEM.weapon;
-  return bake(`i2:${slot}:${color}`, rows, {
-    X: shade(color, -55),
-    Y: shade(color, -20),
-    i: color,
-    W: "#fffde7",
-  }, 3);
+export function getItemSprite(_color, slot = "weapon") {
+  const sheet = images.charpack;
+  if (!sheet) return dungeonTile(42, 2);
+  const map = {
+    weapon: [0, 6],
+    ability: [1, 6],
+    armor: [2, 5],
+    ring: [0, 7],
+    potion: [3, 7],
+  };
+  const [cx, cy] = map[slot] || map.weapon;
+  return slice(sheet, cx * 8, cy * 8, 8, 8, 3, `i:${slot}`, { chroma: [255, 0, 255] });
 }
-
-const PORTAL = [
-  "....PPPPPP....",
-  "...PggggggP...",
-  "..PgGGGGGGgP..",
-  ".PgGGyyyyGGgP.",
-  ".PgGyyyyyyGgP.",
-  ".PgGyyWWyyGgP.",
-  ".PgGyyWWyyGgP.",
-  ".PgGyyyyyyGgP.",
-  ".PgGGyyyyGGgP.",
-  "..PgGGGGGGgP..",
-  "...PggggggP...",
-  "....PPPPPP....",
-];
 
 export function getPortalSprite(frame = 0) {
-  const glow = frame % 2 === 0 ? "#69f0ae" : "#00e676";
-  const core = frame % 2 === 0 ? "#fff59d" : "#ffd54f";
-  return bake(`portal2:${frame % 2}`, PORTAL, {
-    P: "#1b2a2f",
-    g: "#1b5e20",
-    G: glow,
-    y: core,
-    W: "#ffffff",
-  }, 3);
+  // Arch / portal object tiles
+  return dungeonTile(frame % 2 === 0 ? 60 : 86, 3);
 }
 
-const SHADOW = [
-  "..xxxx..",
-  ".xxxxxx.",
-  "xxxxxxxx",
-  ".xxxxxx.",
-  "..xxxx..",
-];
+function placeholder(size) {
+  return bake(
+    `ph:${size}`,
+    (ctx) => {
+      ctx.fillStyle = "#444";
+      ctx.fillRect(0, 0, size, size);
+    },
+    size,
+    size
+  );
+}
 
 export function getShadowSprite() {
-  return bake("shadow", SHADOW, { x: "rgba(0,0,0,0.35)" }, 3);
+  return bake(
+    "shadow",
+    (ctx) => {
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(12, 6, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    24,
+    12
+  );
 }
 
 export function drawSprite(ctx, canvas, x, y, opts = {}) {
-  const { anchor = "center", scale = 1, alpha = 1 } = opts;
+  const { anchor = "center", scale = 1, alpha = 1, bob = 0 } = opts;
   const w = canvas.width * scale;
   const h = canvas.height * scale;
   const dx = anchor === "center" ? x - w / 2 : x;
-  const dy = anchor === "center" ? y - h / 2 : y;
+  const dy = (anchor === "center" ? y - h / 2 : y) + bob;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = alpha;
@@ -584,13 +224,12 @@ export function drawSprite(ctx, canvas, x, y, opts = {}) {
 }
 
 export function drawShadow(ctx, x, y, size = 1) {
-  const s = getShadowSprite();
-  drawSprite(ctx, s, x, y + 10 * size, { scale: size, alpha: 0.9 });
+  drawSprite(ctx, getShadowSprite(), x, y + 10 * size, { scale: size });
 }
 
 export function drawDamageText(ctx, x, y, text, color) {
   ctx.save();
-  ctx.font = "bold 12px 'IBM Plex Mono', monospace";
+  ctx.font = "bold 11px 'IBM Plex Mono', monospace";
   ctx.textAlign = "center";
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#000";

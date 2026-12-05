@@ -40,10 +40,15 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 | Fame | Earned per kill; locked on the RAGE QUIT death screen |
 | Combat log | Recent kills, conditions, equips shown in the HUD |
 
-## Art / detail
+## Art (open-source, RotMG-inspired)
 
-- Higher-res **pixel sprites** (player sheets, 4-dir walk, class weapons on-sprite)
-- Enemy gods with silhouettes + nameplates / HP bars
-- Tiles + props (bushes, rocks, flowers, torches)
-- On-sprite HP/MP bars, condition pills, shadows, aim dash, animated portal
-- Drawn with `imageSmoothingEnabled = false` for crisp RotMG-like 2D
+Lo-fi **8×8 / dungeon** look matching classic top-down bullet realms — **not** official RotMG assets.
+
+| Pack | Use |
+|------|-----|
+| [doomista — RotMG Inspired Characters](https://opengameart.org/content/rotmg-insipired-character-pack) | Player classes |
+| [Glacialan — 8×8 Characters](https://opengameart.org/content/8x8-character-and-sprite-sheet) | Enemies / gods |
+| [patvanmackelberg — 8×8 Char Pack](https://opengameart.org/content/8x8-character-pack) | Item icons |
+| [Shade — Puny Dungeon](https://opengameart.org/content/16x16-puny-dungeon-tileset) | Floors, walls, torches, portals, shots |
+
+All **CC0**. Sheets in `assets/open/` — see `ATTRIBUTION.md`. Rendered with nearest-neighbor scaling.

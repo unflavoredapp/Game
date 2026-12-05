@@ -53,10 +53,11 @@ const game = new Game({
 let lastClass = "knight";
 let lastPlayer = null;
 
-function startRun(classId) {
+async function startRun(classId) {
   lastClass = classId;
   show("play");
-  game.start(classId);
+  showToast("Loading CC0 RotMG-style sprites…");
+  await game.start(classId);
 }
 
 function updateHud(p) {

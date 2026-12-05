@@ -603,7 +603,8 @@ export function drawWorld(ctx, world) {
       const dir = dirFromAngle(p.facing);
       const attackFrame = now < p.attackUntil ? 1 : p.walkFrame;
       const canvas = getPlayerSprite(p.color, p.accent, dir, attackFrame, p.classId);
-      drawSprite(ctx, canvas, p.x, p.y);
+      const bob = attackFrame ? -1 : 0;
+      drawSprite(ctx, canvas, p.x, p.y, { bob });
     }
     // nameplate + bars (RotMG-ish)
     ctx.fillStyle = "rgba(236,239,241,0.95)";

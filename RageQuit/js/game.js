@@ -2,6 +2,7 @@ import { VIEW_H, VIEW_W } from "./config.js";
 import { AudioBus } from "./audio.js";
 import { createPlayer } from "./entities.js";
 import { Input } from "./input.js";
+import { assetsReady, loadAssets } from "./sprites.js";
 import { World, drawWorld } from "./world.js";
 
 export class Game {
@@ -18,11 +19,20 @@ export class Game {
     this.running = false;
     this.last = 0;
     this.raf = 0;
+    this.assetsPromise = loadAssets().catch((err) => {
+      console.error(err);
+      this.ui.onToast?.("Sprite pack failed to load");
+    });
   }
 
-  start(classId) {
+  async start(classId) {
     this.classId = classId;
     this.audio.ensure();
+    await this.assetsPromise;
+    if (!assetsReady()) {
+      this.ui.onToast?.("Missing Kenney sprites");
+      return;
+    }
     const player = createPlayer(classId, { x: 0, y: 0 });
     this.world = new World(player, this.audio, {
       onToast: (msg) => this.ui.onToast?.(msg),
