@@ -1,124 +1,232 @@
-import { WORLD } from "./config.js";
+import { TILE, VIEW_H, VIEW_W } from "./config.js";
 import {
   angleTo,
+  applyItem,
   clamp,
   createBullet,
   createEnemy,
   damagePlayer,
   dist,
   gainXp,
-  rollLoot,
+  rollDrop,
+  weaponProfile,
 } from "./entities.js";
-
-const SPAWN_PAD = 80;
+import { blockedAt, buildRealm, drawMap, tryMove } from "./map.js";
+import {
+  dirFromAngle,
+  drawDamageText,
+  drawSprite,
+  getBulletSprite,
+  getEnemySprite,
+  getItemSprite,
+  getPlayerSprite,
+} from "./sprites.js";
 
 export class World {
   constructor(player, audio, hooks = {}) {
     this.player = player;
     this.audio = audio;
     this.hooks = hooks;
+    this.map = buildRealm();
     this.enemies = [];
     this.bullets = [];
     this.loot = [];
+    this.floats = [];
     this.particles = [];
     this.wave = 0;
     this.score = 0;
     this.elapsed = 0;
-    this.nextWaveAt = 0;
+    this.nextWaveAt = 1.5;
     this.bossSpawned = false;
     this.killedBy = null;
     this.camera = { x: 0, y: 0 };
+    this.portalFrame = 0;
+    this.realmOpened = false;
   }
 
   start() {
-    this.wave = 0;
-    this.scheduleWave(0.2);
-  }
-
-  scheduleWave(delaySec) {
-    this.nextWaveAt = this.elapsed + delaySec;
+    const n = this.map.nexusRect;
+    this.player.x = n.x + n.w / 2;
+    this.player.y = n.y + n.h / 2 + 24;
+    this.hooks.onToast?.("Nexus — walk into the portal");
   }
 
   update(dt, input, now) {
     this.elapsed += dt;
+    this.portalFrame = Math.floor(this.elapsed * 4);
     const p = this.player;
 
-    // Movement
+    // Regen (VIT / WIS)
+    p.hp = Math.min(p.combat.maxHp, p.hp + p.combat.vit * 0.35 * dt);
+    p.mp = Math.min(p.combat.maxMp, p.mp + p.combat.wis * 0.45 * dt);
+
     const mv = input.moveVector();
-    p.x = clamp(p.x + mv.x * p.speed * 60 * dt, p.r, WORLD.width - p.r);
-    p.y = clamp(p.y + mv.y * p.speed * 60 * dt, p.r, WORLD.height - p.r);
+    const moving = Math.abs(mv.x) + Math.abs(mv.y) > 0;
+    if (moving) {
+      p.walkAcc += dt * 8;
+      p.walkFrame = Math.floor(p.walkAcc) % 2;
+      const nx = p.x + mv.x * p.combat.move * 60 * dt;
+      const ny = p.y + mv.y * p.combat.move * 60 * dt;
+      tryMove(this.map, p, nx, ny);
+    }
+
     p.facing = angleTo(p, { x: input.mouse.worldX, y: input.mouse.worldY });
 
-    // Player fire
-    if (input.wantsShoot() && now - p.lastShot >= p.fireRate) {
+    // Portal → open realm waves (shove player into the field so gods can reach you)
+    if (!this.realmOpened && dist(p, this.map.portal) < this.map.portal.r) {
+      this.realmOpened = true;
+      this.player.inNexus = false;
+      p.y = this.map.portal.y - TILE * 3;
+      p.x = this.map.portal.x;
+      this.hooks.onToast?.("Entered the Realm");
+      this.spawnWave(true);
+    }
+
+    if (input.wantsShoot() && now - p.lastShot >= p.combat.fireDelay) {
       this.playerShoot(now);
       p.lastShot = now;
     }
+    if (input.wantsAbility() && now - p.lastAbility >= 400) {
+      this.playerAbility(now);
+      p.lastAbility = now;
+    }
 
-    if (this.elapsed >= this.nextWaveAt) this.spawnWave();
+    if (this.realmOpened && this.elapsed >= this.nextWaveAt) this.spawnWave(false);
 
     this.updateEnemies(dt, now);
     this.updateBullets(dt, now);
     this.updateLoot(now);
+    this.updateFloats(dt);
     this.updateParticles(dt);
-    this.camera.x = clamp(p.x - 480, 0, WORLD.width - 960);
-    this.camera.y = clamp(p.y - 270, 0, WORLD.height - 540);
+
+    this.camera.x = clamp(p.x - VIEW_W / 2, 0, this.map.width - VIEW_W);
+    this.camera.y = clamp(p.y - VIEW_H / 2, 0, this.map.height - VIEW_H);
     input.syncWorld(this.camera);
   }
 
   playerShoot(now) {
     const p = this.player;
-    const base = p.facing;
-    const n = p.shots;
-    for (let i = 0; i < n; i++) {
-      const offset = n === 1 ? 0 : (i - (n - 1) / 2) * p.spread;
-      const jitter = (Math.random() - 0.5) * p.spread * 0.35;
+    const wp = weaponProfile(p);
+    const dmg = Math.floor(p.combat.att * (wp.shape === "sword" ? 1.15 : 1));
+    for (let i = 0; i < wp.shots; i++) {
+      const jitter = (Math.random() - 0.5) * wp.spread;
       this.bullets.push(
         createBullet({
-          x: p.x + Math.cos(base) * (p.r + 4),
-          y: p.y + Math.sin(base) * (p.r + 4),
-          angle: base + offset + jitter,
-          speed: p.bulletSpeed,
-          damage: p.atk,
-          color: p.color,
-          r: p.bulletSize,
+          x: p.x + Math.cos(p.facing) * 14,
+          y: p.y + Math.sin(p.facing) * 14,
+          angle: p.facing + jitter,
+          speed: wp.speed,
+          damage: dmg,
+          color: wp.color,
+          shape: wp.shape,
+          r: wp.size,
           from: "player",
-          pierce: p.pierce,
+          pierce: wp.pierce,
         })
       );
     }
     this.audio.shoot();
   }
 
-  spawnWave() {
+  playerAbility(now) {
+    const p = this.player;
+    const cost = p.classId === "wizard" ? 40 : p.classId === "priest" ? 35 : 30;
+    if (p.mp < cost) {
+      this.hooks.onToast?.("Not enough MP");
+      return;
+    }
+    p.mp -= cost;
+
+    if (p.classId === "knight") {
+      // Shield stun pulse — brief invuln + knock contact clear
+      p.invulnUntil = now + 700;
+      this.burst(p.x, p.y, p.color, 16);
+      for (const e of this.enemies) {
+        if (dist(e, p) < 70) {
+          e.hp -= p.combat.att * 0.6;
+          this.float(e.x, e.y - 12, Math.floor(p.combat.att * 0.6), "#6ec6ff");
+          if (e.hp <= 0) this.killEnemy(e);
+        }
+      }
+      this.hooks.onToast?.("Shield bash!");
+    } else if (p.classId === "archer") {
+      for (let i = -2; i <= 2; i++) {
+        this.bullets.push(
+          createBullet({
+            x: p.x,
+            y: p.y,
+            angle: p.facing + i * 0.12,
+            speed: 12,
+            damage: Math.floor(p.combat.att * 0.85),
+            color: "#c6ff00",
+            shape: "arrow",
+            r: 4,
+            from: "player",
+            pierce: 2,
+          })
+        );
+      }
+      this.hooks.onToast?.("Quiver volley!");
+    } else if (p.classId === "wizard") {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        this.bullets.push(
+          createBullet({
+            x: p.x,
+            y: p.y,
+            angle: a,
+            speed: 7,
+            damage: Math.floor(p.combat.att * 0.7),
+            color: "#ff9800",
+            shape: "bolt",
+            r: 5,
+            from: "player",
+            pierce: 1,
+            life: 900,
+          })
+        );
+      }
+      this.hooks.onToast?.("Nova!");
+    } else if (p.classId === "priest") {
+      const heal = 25 + p.combat.wis * 0.4;
+      p.hp = Math.min(p.combat.maxHp, p.hp + heal);
+      this.float(p.x, p.y - 16, `+${Math.floor(heal)}`, "#69f0ae");
+      this.burst(p.x, p.y, "#fff59d", 12);
+      this.hooks.onToast?.("Tome heal!");
+    }
+    this.audio.level();
+  }
+
+  spawnWave(first) {
     this.wave += 1;
     const w = this.wave;
     this.hooks.onWave?.(w);
 
-    const packs = [];
-    const grubN = 3 + Math.floor(w * 1.4);
-    const spitN = Math.floor(w * 0.7);
-    const spinN = w >= 3 ? Math.floor((w - 2) * 0.45) : 0;
-    const bruteN = w >= 4 ? Math.floor((w - 3) * 0.35) : 0;
-
-    for (let i = 0; i < grubN; i++) packs.push("grub");
-    for (let i = 0; i < spitN; i++) packs.push("spitling");
-    for (let i = 0; i < spinN; i++) packs.push("spinner");
-    for (let i = 0; i < bruteN; i++) packs.push("brute");
-
-    if (w > 0 && w % 5 === 0 && !this.bossSpawned) {
-      packs.push("madgod");
-      this.bossSpawned = true;
-      this.hooks.onToast?.("RAGE SOVEREIGN has entered the realm");
-    } else if (w % 5 === 1) {
-      this.bossSpawned = false;
+    // Keep density RotMG-ish — never carpet the whole realm
+    const room = Math.max(0, 36 - this.enemies.length);
+    if (room <= 0) {
+      this.nextWaveAt = this.elapsed + 4;
+      return;
     }
 
-    for (const type of packs) this.spawnEnemyAway(type);
+    const packs = [];
+    const add = (type, n) => {
+      for (let i = 0; i < n; i++) packs.push(type);
+    };
+    add("pirate", Math.min(6, 3 + Math.floor(w * 0.8)));
+    add("snake", Math.min(4, 1 + Math.floor(w * 0.45)));
+    if (w >= 2) add("medusa", Math.min(2, 1 + Math.floor(w * 0.2)));
+    if (w >= 3) add("djinn", Math.min(2, Math.floor((w - 2) * 0.3)));
+    if (w >= 4) add("ent", 1);
+    if (w >= 3) add("ghost", Math.min(2, Math.floor((w - 2) * 0.25)));
+    if (w > 0 && w % 5 === 0 && !this.bossSpawned) {
+      packs.push("white_demon");
+      this.bossSpawned = true;
+      this.hooks.onToast?.("White Demon has entered the realm");
+    } else if (w % 5 === 1) this.bossSpawned = false;
 
-    // Next wave scales a bit slower as density rises
-    const delay = clamp(10 - w * 0.35, 5.5, 10);
-    this.scheduleWave(delay);
+    for (const type of packs.slice(0, room)) this.spawnEnemyAway(type);
+    this.nextWaveAt = this.elapsed + (first ? 10 : clamp(12 - w * 0.35, 6.5, 12));
   }
 
   spawnEnemyAway(type) {
@@ -127,10 +235,21 @@ export class World {
     let y;
     let tries = 0;
     do {
-      x = SPAWN_PAD + Math.random() * (WORLD.width - SPAWN_PAD * 2);
-      y = SPAWN_PAD + Math.random() * (WORLD.height - SPAWN_PAD * 2);
-      tries += 1;
-    } while (Math.hypot(x - p.x, y - p.y) < 320 && tries < 40);
+      // Prefer a ring around the player so trash actually engages
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 180 + Math.random() * 220;
+      x = p.x + Math.cos(ang) * rad;
+      y = p.y + Math.sin(ang) * rad;
+      tries++;
+    } while (
+      (x < TILE * 2 ||
+        y < TILE * 2 ||
+        x > this.map.width - TILE * 2 ||
+        y > this.map.height - TILE * 2 ||
+        blockedAt(this.map, x, y, 12)) &&
+      tries < 60
+    );
+    if (tries >= 60) return;
     this.enemies.push(createEnemy(type, x, y));
   }
 
@@ -139,136 +258,99 @@ export class World {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       e.phase += dt;
+      const a = angleTo(e, p);
+      const d = dist(e, p);
 
-      if (e.pattern === "chase" || e.pattern === "charge") {
-        const a = angleTo(e, p);
-        if (e.pattern === "charge") {
-          if (now > e.chargeUntil && dist(e, p) < 260) {
-            e.chargeUntil = now + 700;
-            e.chargeDir = a;
-          }
-          if (now < e.chargeUntil) {
-            e.x += Math.cos(e.chargeDir) * e.speed * 2.6 * 60 * dt;
-            e.y += Math.sin(e.chargeDir) * e.speed * 2.6 * 60 * dt;
-          } else {
-            e.x += Math.cos(a) * e.speed * 60 * dt;
-            e.y += Math.sin(a) * e.speed * 60 * dt;
-          }
+      let mx = 0;
+      let my = 0;
+      if (e.pattern === "chase") {
+        mx = Math.cos(a) * e.speed;
+        my = Math.sin(a) * e.speed;
+      } else if (e.god || e.pattern === "shotgun") {
+        const band = e.boss ? 200 : 160;
+        if (d > band + 30) {
+          mx = Math.cos(a) * e.speed;
+          my = Math.sin(a) * e.speed;
+        } else if (d < band - 40) {
+          mx = -Math.cos(a) * e.speed;
+          my = -Math.sin(a) * e.speed;
         } else {
-          e.x += Math.cos(a) * e.speed * 60 * dt;
-          e.y += Math.sin(a) * e.speed * 60 * dt;
-        }
-      } else if (e.pattern === "aimed" || e.pattern === "spiral" || e.pattern === "boss") {
-        const a = angleTo(e, p);
-        const desired = dist(e, p);
-        const band = e.pattern === "boss" ? 220 : 180;
-        if (desired > band + 40) {
-          e.x += Math.cos(a) * e.speed * 60 * dt;
-          e.y += Math.sin(a) * e.speed * 60 * dt;
-        } else if (desired < band - 40) {
-          e.x -= Math.cos(a) * e.speed * 60 * dt;
-          e.y -= Math.sin(a) * e.speed * 60 * dt;
-        } else {
-          // circle
-          e.x += Math.cos(a + Math.PI / 2) * e.speed * 0.7 * 60 * dt;
-          e.y += Math.sin(a + Math.PI / 2) * e.speed * 0.7 * 60 * dt;
+          mx = Math.cos(a + Math.PI / 2) * e.speed * 0.8;
+          my = Math.sin(a + Math.PI / 2) * e.speed * 0.8;
         }
       }
+      tryMove(this.map, e, e.x + mx * 60 * dt, e.y + my * 60 * dt);
 
-      e.x = clamp(e.x, e.r, WORLD.width - e.r);
-      e.y = clamp(e.y, e.r, WORLD.height - e.r);
-
-      // Contact damage
-      if (dist(e, p) < e.r + p.r - 2) {
+      if (d < e.r + p.r - 2) {
         const dealt = damagePlayer(p, e.contact, now);
         if (dealt) {
           this.audio.hurt();
+          this.float(p.x, p.y - 14, dealt, "#ff5252");
           this.burst(p.x, p.y, "#d62828", 6);
           if (!p.alive) this.killedBy = e.name;
         }
       }
-
       this.enemyFire(e, now);
     }
     this.enemies = this.enemies.filter((e) => e.alive);
   }
 
   enemyFire(e, now) {
-    if (!e.fireRate) return;
-    if (now - e.lastShot < e.fireRate) return;
+    if (!e.fireRate || now - e.lastShot < e.fireRate) return;
     e.lastShot = now;
     const p = this.player;
+    const aim = angleTo(e, p);
 
-    if (e.pattern === "aimed") {
+    const shoot = (angle, shape = "enemy", extra = {}) => {
       this.bullets.push(
         createBullet({
           x: e.x,
           y: e.y,
-          angle: angleTo(e, p),
+          angle,
           speed: e.bulletSpeed,
           damage: e.bulletDamage,
-          color: "#c6ff00",
+          color: e.color,
+          shape,
           r: 5,
           from: "enemy",
           ownerName: e.name,
+          ...extra,
         })
       );
-    } else if (e.pattern === "spiral") {
-      e.angle += 0.45;
-      for (let i = 0; i < e.arms; i++) {
-        const a = e.angle + (i * Math.PI * 2) / e.arms;
-        this.bullets.push(
-          createBullet({
-            x: e.x,
-            y: e.y,
-            angle: a,
-            speed: e.bulletSpeed,
-            damage: e.bulletDamage,
-            color: "#ff7043",
-            r: 4,
-            from: "enemy",
-            ownerName: e.name,
-            life: 2800,
-          })
-        );
+    };
+
+    if (e.pattern === "shotgun") {
+      for (let i = 0; i < e.pellets; i++) {
+        const o = (i - (e.pellets - 1) / 2) * e.spread;
+        shoot(aim + o, "enemy");
       }
-    } else if (e.pattern === "boss") {
-      e.angle += 0.22;
-      const hpRatio = e.hp / e.maxHp;
-      const rings = hpRatio > 0.6 ? 1 : hpRatio > 0.3 ? 2 : 3;
-      for (let ring = 0; ring < rings; ring++) {
-        const count = 8 + ring * 2;
-        for (let i = 0; i < count; i++) {
-          const a = e.angle + (i * Math.PI * 2) / count + ring * 0.2;
-          this.bullets.push(
-            createBullet({
-              x: e.x,
-              y: e.y,
-              angle: a,
-              speed: e.bulletSpeed + ring * 0.35,
-              damage: e.bulletDamage,
-              color: ring === 0 ? "#ff5a1f" : "#ffb347",
-              r: 5,
-              from: "enemy",
-              ownerName: e.name,
-              life: 3200,
-            })
-          );
+    } else if (e.pattern === "spiral") {
+      e.angle += 0.5;
+      for (let i = 0; i < e.arms; i++) shoot(e.angle + (i * Math.PI * 2) / e.arms, "star");
+    } else if (e.pattern === "star") {
+      for (let i = 0; i < e.arms; i++) shoot(aim + (i * Math.PI * 2) / e.arms, "star");
+    } else if (e.pattern === "ring") {
+      for (let i = 0; i < e.arms; i++) {
+        shoot((i * Math.PI * 2) / e.arms, "ring", { life: 3000, speed: e.bulletSpeed });
+      }
+    } else if (e.pattern === "blink_shot") {
+      // teleport-ish: snap sideways then aimed shot
+      const side = aim + Math.PI / 2 * (Math.random() > 0.5 ? 1 : -1);
+      tryMove(this.map, e, e.x + Math.cos(side) * 40, e.y + Math.sin(side) * 40);
+      shoot(angleTo(e, p), "bolt", { speed: e.bulletSpeed + 1.2 });
+    } else if (e.pattern === "boss_medusa") {
+      e.angle += 0.18;
+      const rings = e.hp / e.maxHp > 0.5 ? 1 : 2;
+      for (let r = 0; r < rings; r++) {
+        const n = 10 + r * 4;
+        for (let i = 0; i < n; i++) {
+          shoot(e.angle + (i * Math.PI * 2) / n + r * 0.15, r ? "star" : "ring", {
+            speed: e.bulletSpeed + r * 0.4,
+            life: 3400,
+          });
         }
       }
-      this.bullets.push(
-        createBullet({
-          x: e.x,
-          y: e.y,
-          angle: angleTo(e, p),
-          speed: e.bulletSpeed + 1.5,
-          damage: e.bulletDamage + 4,
-          color: "#fff3e0",
-          r: 6,
-          from: "enemy",
-          ownerName: e.name,
-        })
-      );
+      for (let i = -1; i <= 1; i++) shoot(aim + i * 0.15, "bolt");
     }
   }
 
@@ -278,7 +360,14 @@ export class World {
       if (!b.alive) continue;
       b.x += b.vx * 60 * dt;
       b.y += b.vy * 60 * dt;
-      if (now - b.born > b.life || b.x < -40 || b.y < -40 || b.x > WORLD.width + 40 || b.y > WORLD.height + 40) {
+      if (
+        now - b.born > b.life ||
+        b.x < 0 ||
+        b.y < 0 ||
+        b.x > this.map.width ||
+        b.y > this.map.height ||
+        blockedAt(this.map, b.x, b.y, 2)
+      ) {
         b.alive = false;
         continue;
       }
@@ -290,7 +379,8 @@ export class World {
             e.hp -= b.damage;
             b.hit.add(e.id);
             this.audio.hit();
-            this.burst(b.x, b.y, b.color, 4);
+            this.float(e.x, e.y - 10, Math.floor(b.damage), "#fff59d");
+            this.burst(b.x, b.y, b.color, 3);
             if (e.hp <= 0) this.killEnemy(e);
             if (b.pierce <= 0) {
               b.alive = false;
@@ -304,6 +394,7 @@ export class World {
         b.alive = false;
         if (dealt) {
           this.audio.hurt();
+          this.float(p.x, p.y - 14, dealt, "#ff5252");
           this.burst(p.x, p.y, "#d62828", 5);
           if (!p.alive) this.killedBy = b.ownerName || "enemy fire";
         }
@@ -315,57 +406,59 @@ export class World {
   killEnemy(e) {
     e.alive = false;
     this.player.kills += 1;
-    this.score += e.score;
+    if (e.god) this.player.godsKilled += 1;
+    this.player.fame += e.fame;
+    this.score += e.fame * 10;
     gainXp(this.player, e.xp, (lvl) => {
       this.audio.level();
       this.hooks.onToast?.(`Level ${lvl}`);
     });
-    if (Math.random() < 0.65 || e.type === "madgod") {
-      this.loot.push(rollLoot(e.x, e.y));
+    if (Math.random() < (e.god ? 0.85 : 0.45) || e.boss) {
+      this.loot.push(rollDrop(e.x, e.y, e.god));
     }
-    if (e.type === "madgod") {
-      this.loot.push(rollLoot(e.x + 12, e.y));
-      this.loot.push(rollLoot(e.x - 12, e.y + 8));
-      this.hooks.onToast?.("Sovereign shattered — loot rains");
+    if (e.boss) {
+      this.loot.push(rollDrop(e.x + 16, e.y, true));
+      this.hooks.onToast?.("White Demon slain — loot rains");
     }
-    this.burst(e.x, e.y, e.color, 14);
+    this.burst(e.x, e.y, e.color, 16);
   }
 
   updateLoot(now) {
     const p = this.player;
     for (const l of this.loot) {
       if (!l.alive) continue;
-      if (dist(l, p) < l.r + p.r + 6) {
+      if (dist(l, p) < l.r + p.r + 4) {
         l.alive = false;
-        this.applyLoot(l);
+        const msg = applyItem(p, l.item);
         this.audio.pickup();
-        this.hooks.onToast?.(l.label);
-      } else if (now - l.born > 20000) {
-        l.alive = false;
-      }
+        this.hooks.onToast?.(msg);
+      } else if (now - l.born > 25000) l.alive = false;
     }
     this.loot = this.loot.filter((l) => l.alive);
   }
 
-  applyLoot(l) {
-    const p = this.player;
-    if (l.type === "xp") gainXp(p, l.value, (lvl) => this.hooks.onToast?.(`Level ${lvl}`));
-    if (l.type === "hp") p.hp = Math.min(p.maxHp, p.hp + l.value);
-    if (l.type === "atk") p.atk += l.value;
-    if (l.type === "def") p.def += l.value;
-    if (l.type === "spd") p.speed += l.value;
+  float(x, y, text, color) {
+    this.floats.push({ x, y, text: String(text), color, age: 0, life: 0.7 });
+  }
+
+  updateFloats(dt) {
+    for (const f of this.floats) {
+      f.age += dt;
+      f.y -= 28 * dt;
+    }
+    this.floats = this.floats.filter((f) => f.age < f.life);
   }
 
   burst(x, y, color, n) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = 40 + Math.random() * 120;
+      const s = 50 + Math.random() * 100;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * s,
         vy: Math.sin(a) * s,
-        life: 0.35 + Math.random() * 0.35,
+        life: 0.3 + Math.random() * 0.3,
         age: 0,
         color,
         r: 2 + Math.random() * 2,
@@ -378,137 +471,100 @@ export class World {
       pt.age += dt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vx *= 0.92;
-      pt.vy *= 0.92;
     }
     this.particles = this.particles.filter((pt) => pt.age < pt.life);
   }
 }
 
 export function drawWorld(ctx, world) {
-  const { camera, player: p } = world;
-  const tile = 40;
-
+  const { camera, player: p, map } = world;
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
+  drawMap(ctx, map, camera, world.portalFrame);
 
-  // Terrain
-  const x0 = Math.floor(camera.x / tile) * tile;
-  const y0 = Math.floor(camera.y / tile) * tile;
-  for (let y = y0; y < camera.y + 560; y += tile) {
-    for (let x = x0; x < camera.x + 980; x += tile) {
-      const checker = ((x / tile) + (y / tile)) % 2 === 0;
-      ctx.fillStyle = checker ? "#132018" : "#101c15";
-      ctx.fillRect(x, y, tile, tile);
-      if ((x * 13 + y * 7) % 17 === 0) {
-        ctx.fillStyle = "rgba(157, 255, 87, 0.05)";
-        ctx.fillRect(x + 8, y + 8, 6, 6);
-      }
+  for (const l of world.loot) {
+    drawSprite(ctx, getItemSprite(l.color), l.x, l.y);
+  }
+
+  // Sort enemies by y for crude depth
+  const ents = [...world.enemies].sort((a, b) => a.y - b.y);
+  for (const e of ents) {
+    const spr = getEnemySprite(e.sprite);
+    const flash = e.hp < e.maxHp && Math.floor(performance.now() / 80) % 2 === 0 && e.hp / e.maxHp < 0.3;
+    drawSprite(ctx, spr, e.x, e.y, { alpha: flash ? 0.7 : 1 });
+    // HP bar
+    if (e.hp < e.maxHp) {
+      const w = 28;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(e.x - w / 2, e.y - 22, w, 3);
+      ctx.fillStyle = e.god ? "#ff7043" : "#66bb6a";
+      ctx.fillRect(e.x - w / 2, e.y - 22, w * (e.hp / e.maxHp), 3);
+    }
+    if (e.god) {
+      ctx.fillStyle = "rgba(255,213,79,0.9)";
+      ctx.font = "9px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(e.name, e.x, e.y - 26);
     }
   }
 
-  // Realm border
-  ctx.strokeStyle = "rgba(255, 90, 31, 0.35)";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, WORLD.width - 4, WORLD.height - 4);
-
-  // Loot
-  for (const l of world.loot) {
-    ctx.beginPath();
-    ctx.fillStyle = l.color;
-    ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.35)";
-    ctx.stroke();
-  }
-
-  // Enemies
-  for (const e of world.enemies) {
-    drawEntity(ctx, e, true);
-  }
-
-  // Player
   if (p.alive) {
-    const flash = performance.now() < p.invulnUntil && Math.floor(performance.now() / 50) % 2 === 0;
-    if (!flash) drawEntity(ctx, p, false);
-    // aim line
-    ctx.strokeStyle = "rgba(243,230,216,0.25)";
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + Math.cos(p.facing) * 36, p.y + Math.sin(p.facing) * 36);
-    ctx.stroke();
+    const blinking = performance.now() < p.invulnUntil && Math.floor(performance.now() / 50) % 2;
+    if (!blinking) {
+      const dir = dirFromAngle(p.facing);
+      const { canvas } = getPlayerSprite(p.color, p.accent, dir, p.walkFrame);
+      drawSprite(ctx, canvas, p.x, p.y);
+    }
   }
 
-  // Bullets
   for (const b of world.bullets) {
-    ctx.beginPath();
-    ctx.fillStyle = b.color;
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fill();
+    const spr = getBulletSprite(b.shape, b.color);
+    drawSprite(ctx, spr, b.x, b.y);
   }
 
-  // Particles
   for (const pt of world.particles) {
-    const a = 1 - pt.age / pt.life;
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = 1 - pt.age / pt.life;
     ctx.fillStyle = pt.color;
     ctx.fillRect(pt.x, pt.y, pt.r, pt.r);
     ctx.globalAlpha = 1;
   }
 
-  ctx.restore();
+  for (const f of world.floats) {
+    drawDamageText(ctx, f.x, f.y, f.text, f.color);
+  }
 
-  // Minimap
+  ctx.restore();
   drawMinimap(ctx, world);
+  drawCrosshair(ctx, world);
 }
 
-function drawEntity(ctx, e, isEnemy) {
-  ctx.beginPath();
-  ctx.fillStyle = e.color;
-  ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(0,0,0,0.45)";
-  ctx.stroke();
-
-  // HP pip
-  if (isEnemy && e.hp < e.maxHp) {
-    const w = e.r * 2;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(e.x - w / 2, e.y - e.r - 8, w, 3);
-    ctx.fillStyle = "#d62828";
-    ctx.fillRect(e.x - w / 2, e.y - e.r - 8, w * (e.hp / e.maxHp), 3);
-  }
-
-  // Boss crown
-  if (e.type === "madgod") {
-    ctx.fillStyle = "#ffb347";
-    ctx.beginPath();
-    ctx.moveTo(e.x - 10, e.y - e.r - 4);
-    ctx.lineTo(e.x - 5, e.y - e.r - 14);
-    ctx.lineTo(e.x, e.y - e.r - 6);
-    ctx.lineTo(e.x + 5, e.y - e.r - 14);
-    ctx.lineTo(e.x + 10, e.y - e.r - 4);
-    ctx.fill();
-  }
+function drawCrosshair(ctx, world) {
+  const m = world.player;
+  // screen-space aim hint already via cursor; soft ring at player
+  void m;
 }
 
 function drawMinimap(ctx, world) {
-  const mw = 120;
-  const mh = 120;
-  const ox = 960 - mw - 12;
-  const oy = 12;
-  ctx.fillStyle = "rgba(8,6,5,0.7)";
+  const mw = 132;
+  const mh = 132;
+  const ox = VIEW_W - mw - 10;
+  const oy = 10;
+  ctx.fillStyle = "rgba(8,12,10,0.75)";
   ctx.fillRect(ox, oy, mw, mh);
-  ctx.strokeStyle = "rgba(255,90,31,0.4)";
+  ctx.strokeStyle = "rgba(255,213,79,0.45)";
   ctx.strokeRect(ox, oy, mw, mh);
+  const sx = mw / world.map.width;
+  const sy = mh / world.map.height;
 
-  const sx = mw / WORLD.width;
-  const sy = mh / WORLD.height;
+  // nexus
+  const n = world.map.nexusRect;
+  ctx.fillStyle = "rgba(255,213,79,0.35)";
+  ctx.fillRect(ox + n.x * sx, oy + n.y * sy, n.w * sx, n.h * sy);
+
   for (const e of world.enemies) {
-    ctx.fillStyle = e.type === "madgod" ? "#ff5a1f" : "#9dff57";
-    ctx.fillRect(ox + e.x * sx - 1, oy + e.y * sy - 1, 3, 3);
+    ctx.fillStyle = e.god ? "#ff7043" : "#81c784";
+    ctx.fillRect(ox + e.x * sx - 1, oy + e.y * sy - 1, e.boss ? 4 : 2, e.boss ? 4 : 2);
   }
-  ctx.fillStyle = "#f3e6d8";
+  ctx.fillStyle = "#fff";
   ctx.fillRect(ox + world.player.x * sx - 2, oy + world.player.y * sy - 2, 4, 4);
 }

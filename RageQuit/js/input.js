@@ -2,9 +2,14 @@ export class Input {
   constructor(canvas) {
     this.keys = new Set();
     this.mouse = { x: 0, y: 0, down: false, worldX: 0, worldY: 0 };
+    this.abilityPressed = false;
+    this._abilityEdge = false;
     this.canvas = canvas;
 
     window.addEventListener("keydown", (e) => {
+      if (!this.keys.has(e.code) && (e.code === "Space" || e.code === "ShiftLeft" || e.code === "KeyE")) {
+        this._abilityEdge = true;
+      }
       this.keys.add(e.code);
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
         e.preventDefault();
@@ -81,6 +86,14 @@ export class Input {
   }
 
   wantsShoot() {
-    return this.mouse.down || this.keys.has("Space");
+    return this.mouse.down;
+  }
+
+  wantsAbility() {
+    if (this._abilityEdge) {
+      this._abilityEdge = false;
+      return true;
+    }
+    return false;
   }
 }

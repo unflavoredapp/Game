@@ -13,10 +13,7 @@ const screens = {
 function show(name) {
   for (const [key, el] of Object.entries(screens)) {
     if (!el) continue;
-    const active = key === name;
-    el.hidden = !active;
-    if (active) el.dataset.active = "true";
-    else delete el.dataset.active;
+    el.hidden = key !== name;
   }
   $("run-meta").hidden = name !== "play";
 }
@@ -32,9 +29,10 @@ function renderClasses() {
       <h3 style="color:${c.color}">${c.name}</h3>
       <p>${c.blurb}</p>
       <ul>
-        <li><span>HP</span> ${c.hp} · <span>SPD</span> ${c.speed.toFixed(1)}</li>
-        <li><span>ATK</span> ${c.atk} · <span>DEF</span> ${c.def}</li>
-        <li><span>FIRE</span> ${c.shots}x @ ${c.fireRate}ms</li>
+        <li><span>HP</span> ${c.maxHp} · <span>MP</span> ${c.maxMp}</li>
+        <li><span>ATT</span> ${c.att} · <span>DEF</span> ${c.def} · <span>SPD</span> ${c.spd}</li>
+        <li><span>WPN</span> ${c.weapon}</li>
+        <li><span>ABL</span> ${c.ability}</li>
       </ul>
     `;
     btn.addEventListener("click", () => startRun(c.id));
@@ -59,21 +57,40 @@ function startRun(classId) {
 }
 
 function updateHud(p) {
-  const hpPct = p.maxHp ? p.hp / p.maxHp : 0;
-  const xpPct = p.xpNext ? p.xp / p.xpNext : 0;
-  $("hp-fill").style.transform = `scaleX(${Math.max(0, hpPct)})`;
-  $("xp-fill").style.transform = `scaleX(${Math.max(0, xpPct)})`;
-  $("hp-text").textContent = `${Math.ceil(p.hp)}/${Math.ceil(p.maxHp)}`;
+  const c = p.combat;
+  $("hp-fill").style.transform = `scaleX(${Math.max(0, p.hp / c.maxHp)})`;
+  $("mp-fill").style.transform = `scaleX(${Math.max(0, p.mp / c.maxMp)})`;
+  $("xp-fill").style.transform = `scaleX(${Math.max(0, p.xp / p.xpNext)})`;
+  $("hp-text").textContent = `${Math.ceil(p.hp)}/${Math.ceil(c.maxHp)}`;
+  $("mp-text").textContent = `${Math.ceil(p.mp)}/${Math.ceil(c.maxMp)}`;
   $("xp-text").textContent = `Lv ${p.level}`;
-  $("stat-atk").textContent = String(Math.round(p.atk));
-  $("stat-def").textContent = String(Math.round(p.def));
-  $("stat-spd").textContent = p.speed.toFixed(1);
+  $("stat-att").textContent = String(Math.round(c.att));
+  $("stat-def").textContent = String(Math.round(c.def));
+  $("stat-spd").textContent = String(Math.round(c.spd));
+  $("stat-dex").textContent = String(Math.round(c.dex));
+  $("stat-vit").textContent = String(Math.round(c.vit));
+  $("stat-wis").textContent = String(Math.round(c.wis));
+
+  const gear = $("gear-list");
+  const rows = [
+    ["Weapon", p.gear.weapon],
+    ["Ability", p.gear.ability],
+    ["Armor", p.gear.armor],
+    ["Ring", p.gear.ring],
+  ];
+  gear.innerHTML = rows
+    .map(
+      ([label, item]) =>
+        `<li><span>${label}</span><b>${item ? item.name : "—"}</b></li>`
+    )
+    .join("");
 }
 
-function updateMeta({ wave, kills, className }) {
+function updateMeta({ wave, kills, className, fame, realm }) {
   $("meta-class").textContent = className;
-  $("meta-wave").textContent = `Wave ${wave}`;
+  $("meta-wave").textContent = realm ? `Wave ${wave}` : "Nexus";
   $("meta-kills").textContent = `${kills} kills`;
+  $("meta-fame").textContent = `${fame} fame`;
 }
 
 let toastHide = 0;
@@ -88,13 +105,14 @@ function showToast(msg) {
 }
 
 function showDeath(stats) {
-  $("death-cause").textContent = `Slain by ${stats.cause}. Classic.`;
+  $("death-cause").textContent = `Slain by ${stats.cause}. Fame base locked.`;
   $("death-stats").innerHTML = `
     <li>Class <span>${stats.className}</span></li>
+    <li>Level <span>${stats.level}</span></li>
     <li>Wave <span>${stats.wave}</span></li>
     <li>Kills <span>${stats.kills}</span></li>
-    <li>Score <span>${stats.score}</span></li>
-    <li>Level <span>${stats.level}</span></li>
+    <li>Gods <span>${stats.gods}</span></li>
+    <li>Fame <span>${stats.fame}</span></li>
     <li>Survived <span>${stats.time}s</span></li>
   `;
   show("death");

@@ -1,21 +1,15 @@
+import { VIEW_H, VIEW_W } from "./config.js";
 import { AudioBus } from "./audio.js";
 import { createPlayer } from "./entities.js";
 import { Input } from "./input.js";
 import { World, drawWorld } from "./world.js";
 
 export class Game {
-  /**
-   * @param {{
-   *  canvas: HTMLCanvasElement,
-   *  onHud: Function,
-   *  onDeath: Function,
-   *  onToast: Function,
-   *  onMeta: Function,
-   * }} ui
-   */
   constructor(ui) {
     this.ui = ui;
     this.canvas = ui.canvas;
+    this.canvas.width = VIEW_W;
+    this.canvas.height = VIEW_H;
     this.ctx = this.canvas.getContext("2d");
     this.input = new Input(this.canvas);
     this.audio = new AudioBus();
@@ -24,33 +18,39 @@ export class Game {
     this.running = false;
     this.last = 0;
     this.raf = 0;
-    this.toastTimer = 0;
   }
 
   start(classId) {
     this.classId = classId;
     this.audio.ensure();
-    const player = createPlayer(classId);
+    const player = createPlayer(classId, { x: 0, y: 0 });
     this.world = new World(player, this.audio, {
-      onToast: (msg) => this.toast(msg),
-      onWave: (w) => this.ui.onMeta?.({ wave: w, kills: player.kills, className: player.className }),
+      onToast: (msg) => this.ui.onToast?.(msg),
+      onWave: () => this.ui.onMeta?.(this.#meta()),
     });
     this.world.start();
     this.running = true;
     this.last = performance.now();
-    this.ui.onMeta?.({ wave: 0, kills: 0, className: player.className });
+    this.ui.onMeta?.(this.#meta());
     this.ui.onHud?.(player);
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame((t) => this.loop(t));
   }
 
+  #meta() {
+    const p = this.world.player;
+    return {
+      wave: this.world.wave,
+      kills: p.kills,
+      className: p.className,
+      fame: p.fame,
+      realm: this.world.realmOpened,
+    };
+  }
+
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
-  }
-
-  toast(msg) {
-    this.ui.onToast?.(msg);
   }
 
   loop(now) {
@@ -61,21 +61,20 @@ export class Game {
     if (this.world.player.alive) {
       this.world.update(dt, this.input, now);
       this.ui.onHud?.(this.world.player);
-      this.ui.onMeta?.({
-        wave: this.world.wave,
-        kills: this.world.player.kills,
-        className: this.world.player.className,
-      });
+      this.ui.onMeta?.(this.#meta());
     } else {
       this.running = false;
       this.audio.death();
+      const p = this.world.player;
       this.ui.onDeath?.({
         cause: this.world.killedBy || "the realm",
         wave: this.world.wave,
-        kills: this.world.player.kills,
+        kills: p.kills,
+        gods: p.godsKilled,
         score: this.world.score,
-        level: this.world.player.level,
-        className: this.world.player.className,
+        fame: p.fame,
+        level: p.level,
+        className: p.className,
         time: Math.floor(this.world.elapsed),
       });
     }
@@ -86,14 +85,16 @@ export class Game {
 
   draw() {
     const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     drawWorld(ctx, this.world);
 
-    // Wave banner
-    ctx.fillStyle = "rgba(243,230,216,0.85)";
+    ctx.fillStyle = "rgba(236,239,241,0.9)";
     ctx.font = "600 12px 'IBM Plex Mono', monospace";
-    ctx.fillText(`WAVE ${this.world.wave}`, 14, 22);
-    ctx.fillStyle = "rgba(255,179,71,0.9)";
-    ctx.fillText(`SCORE ${this.world.score}`, 14, 40);
+    ctx.textAlign = "left";
+    const label = this.world.realmOpened ? `REALM  WAVE ${this.world.wave}` : "NEXUS";
+    ctx.fillText(label, 12, 20);
+    ctx.fillStyle = "rgba(255,213,79,0.95)";
+    ctx.fillText(`FAME ${this.world.player.fame}`, 12, 38);
   }
 }

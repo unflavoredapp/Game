@@ -1,9 +1,11 @@
 import {
   CLASSES,
   ENEMY_TYPES,
-  PLAYER_RADIUS,
-  WORLD,
-  xpToLevel,
+  ITEM_POOL,
+  RARITY_COLOR,
+  fireDelayFromDex,
+  moveSpeedFromSpd,
+  xpForLevel,
 } from "./config.js";
 
 let nextId = 1;
@@ -21,38 +23,94 @@ export function angleTo(a, b) {
   return Math.atan2(b.y - a.y, b.x - a.x);
 }
 
-export function createPlayer(classId) {
-  const def = CLASSES.find((c) => c.id === classId) || CLASSES[0];
+function baseGear(def) {
   return {
+    weapon: { slot: "weapon", name: def.weapon, rarity: 0, att: 0, dex: 0 },
+    ability: { slot: "ability", name: def.ability, rarity: 0, wis: 0 },
+    armor: { slot: "armor", name: def.armor, rarity: 0, def: 0 },
+    ring: null,
+  };
+}
+
+export function createPlayer(classId, spawn) {
+  const def = CLASSES.find((c) => c.id === classId) || CLASSES[0];
+  const p = {
     id: id(),
     kind: "player",
     classId: def.id,
     className: def.name,
     color: def.color,
-    x: WORLD.width / 2,
-    y: WORLD.height / 2,
-    r: PLAYER_RADIUS,
-    hp: def.hp,
-    maxHp: def.hp,
-    speed: def.speed,
-    atk: def.atk,
+    accent: def.accent,
+    x: spawn.x,
+    y: spawn.y,
+    r: 11,
+    // base stats
+    maxHp: def.maxHp,
+    maxMp: def.maxMp,
+    att: def.att,
     def: def.def,
-    fireRate: def.fireRate,
-    bulletSpeed: def.bulletSpeed,
-    bulletSize: def.bulletSize,
-    pierce: def.pierce,
-    spread: def.spread,
-    shots: def.shots,
+    spd: def.spd,
+    dex: def.dex,
+    vit: def.vit,
+    wis: def.wis,
+    hp: def.maxHp,
+    mp: def.maxMp,
     level: 1,
     xp: 0,
-    xpNext: xpToLevel(1),
+    xpNext: xpForLevel(1),
+    fame: 0,
+    gear: baseGear(def),
+    bag: [],
     lastShot: 0,
+    lastAbility: 0,
     invulnUntil: 0,
     facing: 0,
+    walkFrame: 0,
+    walkAcc: 0,
     kills: 0,
+    godsKilled: 0,
     damageTaken: 0,
     alive: true,
+    inNexus: true,
   };
+  recomputeCombat(p);
+  return p;
+}
+
+export function recomputeCombat(p) {
+  let att = p.att;
+  let def = p.def;
+  let spd = p.spd;
+  let dex = p.dex;
+  let vit = p.vit;
+  let wis = p.wis;
+  let bonusHp = 0;
+  let bonusMp = 0;
+  for (const g of Object.values(p.gear)) {
+    if (!g) continue;
+    att += g.att || 0;
+    def += g.def || 0;
+    spd += g.spd || 0;
+    dex += g.dex || 0;
+    vit += g.vit || 0;
+    wis += g.wis || 0;
+    bonusHp += g.maxHp || 0;
+    bonusMp += g.maxMp || 0;
+  }
+  p.combat = {
+    att,
+    def,
+    spd,
+    dex,
+    vit,
+    wis,
+    maxHp: p.maxHp + bonusHp,
+    maxMp: p.maxMp + bonusMp,
+    move: moveSpeedFromSpd(spd),
+    fireDelay: fireDelayFromDex(dex),
+  };
+  p.hp = Math.min(p.hp, p.combat.maxHp);
+  p.mp = Math.min(p.mp, p.combat.maxMp);
 }
 
 export function createEnemy(typeKey, x, y) {
@@ -63,93 +121,71 @@ export function createEnemy(typeKey, x, y) {
     type: typeKey,
     name: t.name,
     color: t.color,
+    outline: t.outline,
+    sprite: t.sprite,
     x,
     y,
-    r: t.radius,
+    r: t.r,
     hp: t.hp,
     maxHp: t.hp,
     speed: t.speed,
     xp: t.xp,
-    score: t.score,
+    fame: t.fame,
     contact: t.contact,
     pattern: t.pattern,
     fireRate: t.fireRate || 0,
     bulletSpeed: t.bulletSpeed || 0,
     bulletDamage: t.bulletDamage || 0,
+    pellets: t.pellets || 0,
+    spread: t.spread || 0,
     arms: t.arms || 0,
+    god: !!t.god,
+    boss: !!t.boss,
     lastShot: 0,
-    phase: 0,
     angle: Math.random() * Math.PI * 2,
-    chargeUntil: 0,
-    chargeDir: 0,
+    phase: 0,
     alive: true,
   };
 }
 
-export function createBullet({
-  x,
-  y,
-  angle,
-  speed,
-  damage,
-  color,
-  r = 4,
-  from,
-  ownerName = null,
-  pierce = 0,
-  life = 2200,
-}) {
+export function createBullet(opts) {
   return {
     id: id(),
     kind: "bullet",
-    x,
-    y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    r,
-    damage,
-    color,
-    from,
-    ownerName,
-    pierce,
+    x: opts.x,
+    y: opts.y,
+    vx: Math.cos(opts.angle) * opts.speed,
+    vy: Math.sin(opts.angle) * opts.speed,
+    r: opts.r ?? 5,
+    damage: opts.damage,
+    color: opts.color,
+    shape: opts.shape || "enemy",
+    from: opts.from,
+    ownerName: opts.ownerName || null,
+    pierce: opts.pierce || 0,
     hit: new Set(),
     born: performance.now(),
-    life,
+    life: opts.life || 2200,
     alive: true,
   };
 }
 
-export function createLoot(x, y, type = "xp") {
-  const table = {
-    xp: { color: "#9dff57", value: 18, label: "+XP" },
-    hp: { color: "#d62828", value: 28, label: "+HP" },
-    atk: { color: "#ffb347", value: 2, label: "+ATK" },
-    def: { color: "#6ec6ff", value: 1, label: "+DEF" },
-    spd: { color: "#f3e6d8", value: 0.15, label: "+SPD" },
-  };
-  const t = table[type] || table.xp;
+export function rollDrop(x, y, god = false) {
+  const pool = god
+    ? ITEM_POOL.filter((i) => i.rarity >= 1)
+    : ITEM_POOL;
+  const item = { ...pool[Math.floor(Math.random() * pool.length)] };
   return {
     id: id(),
     kind: "loot",
-    type,
     x,
     y,
-    r: 7,
-    color: t.color,
-    value: t.value,
-    label: t.label,
+    r: 10,
+    item,
+    color: RARITY_COLOR[item.rarity] || RARITY_COLOR[0],
     born: performance.now(),
     alive: true,
   };
-}
-
-export function rollLoot(x, y) {
-  const roll = Math.random();
-  if (roll < 0.55) return createLoot(x, y, "xp");
-  if (roll < 0.72) return createLoot(x, y, "hp");
-  if (roll < 0.84) return createLoot(x, y, "atk");
-  if (roll < 0.93) return createLoot(x, y, "def");
-  return createLoot(x, y, "spd");
 }
 
 export function gainXp(player, amount, onLevel) {
@@ -157,25 +193,70 @@ export function gainXp(player, amount, onLevel) {
   while (player.xp >= player.xpNext) {
     player.xp -= player.xpNext;
     player.level += 1;
-    player.xpNext = xpToLevel(player.level);
-    player.maxHp += 8;
-    player.hp = Math.min(player.maxHp, player.hp + 20);
-    player.atk += 1.5;
-    if (player.level % 2 === 0) player.def += 1;
-    player.speed += 0.05;
+    player.xpNext = xpForLevel(player.level);
+    player.maxHp += 10;
+    player.maxMp += 5;
+    player.att += 1;
+    player.def += player.level % 3 === 0 ? 1 : 0;
+    player.spd += player.level % 4 === 0 ? 1 : 0;
+    player.dex += 1;
+    player.vit += 1;
+    player.wis += 1;
+    recomputeCombat(player);
+    player.hp = player.combat.maxHp;
+    player.mp = player.combat.maxMp;
     onLevel?.(player.level);
   }
 }
 
 export function damagePlayer(player, raw, now) {
   if (!player.alive || now < player.invulnUntil) return 0;
-  const dmg = Math.max(1, raw - player.def * 0.55);
+  // RotMG-ish: DEF helps but never trivializes bullet/contact hits
+  const dmg = Math.max(2, Math.floor(raw - player.combat.def * 0.25));
   player.hp -= dmg;
   player.damageTaken += dmg;
-  player.invulnUntil = now + 350;
+  player.invulnUntil = now + 220;
   if (player.hp <= 0) {
     player.hp = 0;
     player.alive = false;
   }
   return dmg;
+}
+
+export function applyItem(player, item) {
+  if (item.slot === "potion") {
+    if (item.maxHp) player.maxHp += item.maxHp;
+    if (item.maxMp) player.maxMp += item.maxMp;
+    if (item.att) player.att += item.att;
+    if (item.def) player.def += item.def;
+    if (item.spd) player.spd += item.spd;
+    if (item.dex) player.dex += item.dex;
+    if (item.vit) player.vit += item.vit;
+    if (item.wis) player.wis += item.wis;
+    recomputeCombat(player);
+    return `Used ${item.name}`;
+  }
+  const slot = item.slot;
+  if (["weapon", "ability", "armor", "ring"].includes(slot)) {
+    const prev = player.gear[slot];
+    player.gear[slot] = item;
+    recomputeCombat(player);
+    if (prev) player.bag.push(prev);
+    return `Equipped ${item.name}`;
+  }
+  player.bag.push(item);
+  return `Bagged ${item.name}`;
+}
+
+export function weaponProfile(player) {
+  switch (player.classId) {
+    case "archer":
+      return { shape: "arrow", speed: 11, size: 4, pierce: 1, shots: 1, spread: 0, color: player.color };
+    case "wizard":
+      return { shape: "bolt", speed: 9, size: 5, pierce: 2, shots: 1, spread: 0, color: player.color };
+    case "priest":
+      return { shape: "wand", speed: 10, size: 4, pierce: 0, shots: 1, spread: 0, color: "#fff59d" };
+    default:
+      return { shape: "sword", speed: 8, size: 6, pierce: 0, shots: 1, spread: 0, color: player.color };
+  }
 }

@@ -1,6 +1,6 @@
 # RAGEQUIT
 
-RotMG-inspired **top-down bullet-hell** prototype. One life. Dodge projectiles, grab loot, die angry, queue again.
+RotMG-inspired **2D sprite** bullet-hell prototype.
 
 ## Play
 
@@ -16,15 +16,18 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 | Input | Action |
 |------|--------|
 | WASD / arrows | Move |
-| Mouse | Aim |
-| Click or Space | Shoot |
+| Mouse hold | Shoot weapon |
+| Space / Shift / E | Class ability (uses MP) |
 
-## Classes
+## Flow
 
-- **Knight** — tanky, short-range hits
-- **Archer** — fast fire, pierce
-- **Wizard** — triple spray, glass cannon
+1. Pick a class (Knight, Archer, Wizard, Priest)
+2. Spawn in the **Nexus**
+3. Walk into the **portal** to open the Realm
+4. Fight pirates, snakes, and gods (Medusa, Djinn, Ent, Ghost God)
+5. Loot equipment + stat potions
+6. Die → **RAGE QUIT** → fame screen → queue again
 
-## Loop
+## Art
 
-Waves spawn Grubs, Spitlings, Spinners, and Brutes. Every 5th wave, the **Rage Sovereign** enters. Death is permanent for the run — that’s the point.
+Characters, enemies, tiles, bullets, and items are **pixel sprites** baked from tiny grids and drawn with `imageSmoothingEnabled = false` (RotMG-style crisp 2D look).
