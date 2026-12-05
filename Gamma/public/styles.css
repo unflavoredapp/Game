@@ -461,6 +461,15 @@ dialog {
   border-top: 1px solid var(--line);
 }
 
+.dz-file[hidden] {
+  display: none !important;
+}
+
+#armed[hidden],
+#qr-wrap[hidden] {
+  display: none !important;
+}
+
 #dz-name {
   font-family: var(--font-display);
   color: var(--amber);
