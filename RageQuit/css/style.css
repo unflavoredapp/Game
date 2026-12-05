@@ -416,6 +416,17 @@ body {
   text-align: right;
 }
 
+.gear.bag {
+  max-height: 9rem;
+  overflow: auto;
+}
+
+.gear li.empty b,
+.gear li.empty span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .toast {
   position: absolute;
   left: 50%;

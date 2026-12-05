@@ -1,12 +1,13 @@
 import { TILE } from "./config.js";
-import { getPortalSprite, getTileSprite, drawSprite } from "./sprites.js";
+import { drawSprite, getPortalSprite, getPropSprite, getTileSprite } from "./sprites.js";
 
-/** 0 grass, 1 grassB, 2 path, 3 stone, 4 nexus, 5 wall */
+/** 0 grassA, 1 grassB, 2 path, 3 stone, 4 nexus, 5 wall */
 export function buildRealm() {
   const cols = 64;
   const rows = 64;
   const tiles = new Uint8Array(cols * rows);
   const solids = new Uint8Array(cols * rows);
+  const props = [];
 
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
@@ -17,31 +18,37 @@ export function buildRealm() {
         solids[i] = 1;
         continue;
       }
-      // Nexus plaza (safe-ish spawn)
       if (x >= 28 && x <= 35 && y >= 28 && y <= 35) {
         tiles[i] = 4;
         continue;
       }
-      // Paths from nexus
       if ((x >= 30 && x <= 33) || (y >= 30 && y <= 33)) {
         tiles[i] = 2;
         continue;
       }
-      // Scattered rock walls / godland clutter
       const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
       const r = n - Math.floor(n);
-      if (r > 0.92 && !(x > 26 && x < 37 && y > 26 && y < 37)) {
+      if (r > 0.93 && !(x > 26 && x < 37 && y > 26 && y < 37)) {
         tiles[i] = 5;
         solids[i] = 1;
-      } else if (r > 0.78) {
+      } else if (r > 0.8) {
         tiles[i] = 3;
       } else {
         tiles[i] = (x + y) % 2;
       }
+
+      // Decorative props on walkable grass/stone
+      if (!solids[i] && tiles[i] !== 4 && tiles[i] !== 2) {
+        const p = Math.sin(x * 91.7 + y * 23.3) * 23347.1;
+        const pr = p - Math.floor(p);
+        if (pr > 0.97) props.push({ kind: "bush", x: (x + 0.5) * TILE, y: (y + 0.55) * TILE });
+        else if (pr > 0.945) props.push({ kind: "rock", x: (x + 0.5) * TILE, y: (y + 0.55) * TILE });
+        else if (pr > 0.93) props.push({ kind: "flower", x: (x + 0.5) * TILE, y: (y + 0.55) * TILE });
+      }
     }
   }
 
-  // Clear a ring around nexus
+  // Clear ring around nexus + place plaza torches
   for (let y = 26; y <= 37; y++) {
     for (let x = 26; x <= 37; x++) {
       const i = y * cols + x;
@@ -51,17 +58,22 @@ export function buildRealm() {
       }
     }
   }
-
-  const portal = { x: 32.5 * TILE, y: 27.5 * TILE, r: 22 };
+  props.push(
+    { kind: "torch", x: 28.3 * TILE, y: 28.3 * TILE },
+    { kind: "torch", x: 35.7 * TILE, y: 28.3 * TILE },
+    { kind: "torch", x: 28.3 * TILE, y: 35.7 * TILE },
+    { kind: "torch", x: 35.7 * TILE, y: 35.7 * TILE }
+  );
 
   return {
     cols,
     rows,
     tiles,
     solids,
+    props,
     width: cols * TILE,
     height: rows * TILE,
-    portal,
+    portal: { x: 32.5 * TILE, y: 27.5 * TILE, r: 22 },
     nexusRect: { x: 28 * TILE, y: 28 * TILE, w: 8 * TILE, h: 8 * TILE },
   };
 }
@@ -115,7 +127,24 @@ export function drawMap(ctx, map, camera, portalFrame = 0) {
     }
   }
 
-  // Realm portal in nexus
+  for (const p of map.props) {
+    if (
+      p.x < camera.x - 40 ||
+      p.y < camera.y - 40 ||
+      p.x > camera.x + 840 ||
+      p.y > camera.y + 640
+    ) {
+      continue;
+    }
+    drawSprite(ctx, getPropSprite(p.kind, portalFrame), p.x, p.y);
+  }
+
   const portal = getPortalSprite(portalFrame);
-  drawSprite(ctx, portal, map.portal.x, map.portal.y, { scale: 1 });
+  drawSprite(ctx, portal, map.portal.x, map.portal.y);
+
+  // Portal prompt
+  ctx.fillStyle = "rgba(255,245,157,0.95)";
+  ctx.font = "bold 11px 'IBM Plex Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("REALM PORTAL", map.portal.x, map.portal.y - 28);
 }

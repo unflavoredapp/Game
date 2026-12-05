@@ -15,6 +15,7 @@ import { blockedAt, buildRealm, drawMap, tryMove } from "./map.js";
 import {
   dirFromAngle,
   drawDamageText,
+  drawShadow,
   drawSprite,
   getBulletSprite,
   getEnemySprite,
@@ -478,43 +479,54 @@ export class World {
 
 export function drawWorld(ctx, world) {
   const { camera, player: p, map } = world;
+  const tick = Math.floor(performance.now() / 120);
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
   drawMap(ctx, map, camera, world.portalFrame);
 
   for (const l of world.loot) {
-    drawSprite(ctx, getItemSprite(l.color), l.x, l.y);
+    drawShadow(ctx, l.x, l.y, 0.55);
+    drawSprite(ctx, getItemSprite(l.color, l.item.slot), l.x, l.y + Math.sin(performance.now() / 200 + l.x) * 2);
+    ctx.fillStyle = l.color;
+    ctx.font = "9px 'IBM Plex Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(l.item.name, l.x, l.y - 16);
   }
 
-  // Sort enemies by y for crude depth
   const ents = [...world.enemies].sort((a, b) => a.y - b.y);
   for (const e of ents) {
-    const spr = getEnemySprite(e.sprite);
-    const flash = e.hp < e.maxHp && Math.floor(performance.now() / 80) % 2 === 0 && e.hp / e.maxHp < 0.3;
+    drawShadow(ctx, e.x, e.y, e.boss ? 1.35 : e.god ? 1.1 : 0.9);
+    const spr = getEnemySprite(e.sprite, tick);
+    const flash = e.hp < e.maxHp && tick % 2 === 0 && e.hp / e.maxHp < 0.3;
     drawSprite(ctx, spr, e.x, e.y, { alpha: flash ? 0.7 : 1 });
-    // HP bar
-    if (e.hp < e.maxHp) {
-      const w = 28;
+    const barW = e.boss ? 40 : 30;
+    if (e.hp < e.maxHp || e.god) {
       ctx.fillStyle = "#000";
-      ctx.fillRect(e.x - w / 2, e.y - 22, w, 3);
+      ctx.fillRect(e.x - barW / 2, e.y - 26, barW, 4);
       ctx.fillStyle = e.god ? "#ff7043" : "#66bb6a";
-      ctx.fillRect(e.x - w / 2, e.y - 22, w * (e.hp / e.maxHp), 3);
+      ctx.fillRect(e.x - barW / 2, e.y - 26, barW * (e.hp / e.maxHp), 4);
     }
     if (e.god) {
-      ctx.fillStyle = "rgba(255,213,79,0.9)";
-      ctx.font = "9px 'IBM Plex Mono', monospace";
+      ctx.fillStyle = "rgba(255,213,79,0.95)";
+      ctx.font = "bold 10px 'IBM Plex Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText(e.name, e.x, e.y - 26);
+      ctx.fillText(e.boss ? `★ ${e.name}` : e.name, e.x, e.y - 32);
     }
   }
 
   if (p.alive) {
+    drawShadow(ctx, p.x, p.y, 1);
     const blinking = performance.now() < p.invulnUntil && Math.floor(performance.now() / 50) % 2;
     if (!blinking) {
       const dir = dirFromAngle(p.facing);
-      const { canvas } = getPlayerSprite(p.color, p.accent, dir, p.walkFrame);
+      const canvas = getPlayerSprite(p.color, p.accent, dir, p.walkFrame, p.classId);
       drawSprite(ctx, canvas, p.x, p.y);
     }
+    // nameplate
+    ctx.fillStyle = "rgba(236,239,241,0.9)";
+    ctx.font = "bold 10px 'IBM Plex Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${p.className}  Lv${p.level}`, p.x, p.y - 28);
   }
 
   for (const b of world.bullets) {
@@ -535,13 +547,23 @@ export function drawWorld(ctx, world) {
 
   ctx.restore();
   drawMinimap(ctx, world);
-  drawCrosshair(ctx, world);
+  drawAimLine(ctx, world);
 }
 
-function drawCrosshair(ctx, world) {
-  const m = world.player;
-  // screen-space aim hint already via cursor; soft ring at player
-  void m;
+function drawAimLine(ctx, world) {
+  const p = world.player;
+  if (!p?.alive) return;
+  const cam = world.camera;
+  const sx = p.x - cam.x;
+  const sy = p.y - cam.y;
+  const ang = p.facing;
+  ctx.strokeStyle = "rgba(255,245,157,0.28)";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(sx + Math.cos(ang) * 16, sy + Math.sin(ang) * 16);
+  ctx.lineTo(sx + Math.cos(ang) * 42, sy + Math.sin(ang) * 42);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawMinimap(ctx, world) {

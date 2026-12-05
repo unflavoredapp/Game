@@ -1,4 +1,4 @@
-import { CLASSES } from "./config.js";
+import { CLASSES, RARITY_COLOR } from "./config.js";
 import { Game } from "./game.js";
 
 const $ = (id) => document.getElementById(id);
@@ -79,11 +79,25 @@ function updateHud(p) {
     ["Ring", p.gear.ring],
   ];
   gear.innerHTML = rows
-    .map(
-      ([label, item]) =>
-        `<li><span>${label}</span><b>${item ? item.name : "—"}</b></li>`
-    )
+    .map(([label, item]) => {
+      const color = item ? RARITY_COLOR[item.rarity] || RARITY_COLOR[0] : "inherit";
+      return `<li><span>${label}</span><b style="color:${color}">${item ? item.name : "—"}</b></li>`;
+    })
     .join("");
+
+  const bag = $("bag-list");
+  if (!p.bag.length) {
+    bag.innerHTML = `<li class="empty"><span>Empty</span><b>—</b></li>`;
+  } else {
+    bag.innerHTML = p.bag
+      .slice(-6)
+      .reverse()
+      .map((item) => {
+        const color = RARITY_COLOR[item.rarity] || RARITY_COLOR[0];
+        return `<li><span>${item.slot}</span><b style="color:${color}">${item.name}</b></li>`;
+      })
+      .join("");
+  }
 }
 
 function updateMeta({ wave, kills, className, fame, realm }) {
