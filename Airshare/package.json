@@ -1,7 +1,7 @@
 {
-  "name": "gamma",
+  "name": "airshare",
   "version": "1.0.0",
-  "description": "Gamma — gamified IPA OTA sideload installer with real itms-services installs",
+  "description": "AirShare — gamified IPA OTA sideload installer with real itms-services installs",
   "main": "server/index.js",
   "type": "commonjs",
   "scripts": {
@@ -13,7 +13,7 @@
     "ota",
     "sideload",
     "ios",
-    "gamma"
+    "airshare"
   ],
   "license": "MIT",
   "dependencies": {

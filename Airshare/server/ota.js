@@ -18,8 +18,8 @@ function parseIpa(filePath) {
   });
 
   const meta = {
-    bundleId: "app.gamma.unknown",
-    title: path.basename(filePath, ".ipa") || "Gamma Drop",
+    bundleId: "app.airshare.unknown",
+    title: path.basename(filePath, ".ipa") || "AirShare Drop",
     version: "1.0",
     build: "1",
     hasPlist: false,

@@ -12,9 +12,9 @@ const { parseIpa, buildManifest, itmsServicesUrl } = require("./ota");
 
 const PORT = Number(process.env.PORT || 3050);
 const HOST = process.env.HOST || "0.0.0.0";
-const DATA_DIR = process.env.GAMMA_DATA || path.join(__dirname, "..", "data");
-const PUBLIC_BASE = (process.env.GAMMA_PUBLIC_BASE || "").replace(/\/$/, "");
-const MAX_MB = Number(process.env.GAMMA_MAX_MB || 500);
+const DATA_DIR = process.env.AIRSHARE_DATA || path.join(__dirname, "..", "data");
+const PUBLIC_BASE = (process.env.AIRSHARE_PUBLIC_BASE || "").replace(/\/$/, "");
+const MAX_MB = Number(process.env.AIRSHARE_MAX_MB || 500);
 
 const store = new Store(DATA_DIR);
 const publicDir = path.join(__dirname, "..", "public");
@@ -68,10 +68,10 @@ function dropUrls(req, drop) {
 app.get("/health", (_req, res) => {
   res.json({
     ok: true,
-    service: "gamma",
+    service: "airshare",
     drops: store.listDrops(1000).length,
     httpsHint:
-      "Real Safari OTA needs HTTPS — set GAMMA_PUBLIC_BASE to your https origin",
+      "Real Safari OTA needs HTTPS — set AIRSHARE_PUBLIC_BASE to your https origin",
   });
 });
 
@@ -81,7 +81,7 @@ app.get("/api/catalog", (_req, res) => {
 
 app.get("/api/me", (req, res) => {
   const player = store.getOrCreatePlayer(
-    req.get("X-Gamma-Player") || req.query.player,
+    req.get("X-AirShare-Player") || req.query.player,
     req.query.callsign
   );
   res.json({ ok: true, player: store.playerView(player) });
@@ -89,7 +89,7 @@ app.get("/api/me", (req, res) => {
 
 app.post("/api/me/callsign", (req, res) => {
   const { player, unlocked } = store.setCallsign(
-    req.get("X-Gamma-Player") || req.body?.playerId,
+    req.get("X-AirShare-Player") || req.body?.playerId,
     req.body?.callsign
   );
   res.json({ ok: true, player: store.playerView(player), unlocked });
@@ -130,7 +130,7 @@ app.post("/api/upload", (req, res) => {
       return res.status(400).json({ ok: false, error: `bad ipa: ${e.message}` });
     }
 
-    const playerId = req.get("X-Gamma-Player") || req.body?.playerId;
+    const playerId = req.get("X-AirShare-Player") || req.body?.playerId;
     const callsign = req.body?.callsign;
     const { drop, player, unlocked } = store.addDrop({
       playerId,
@@ -219,7 +219,7 @@ app.get("/d/:id/qr.png", async (req, res) => {
 app.post("/api/drops/:id/install-tap", (req, res) => {
   const result = store.recordInstallTap(
     req.params.id,
-    req.get("X-Gamma-Player") || req.body?.playerId
+    req.get("X-AirShare-Player") || req.body?.playerId
   );
   if (!result) return res.status(404).json({ ok: false, error: "not found" });
   res.json({
@@ -233,7 +233,7 @@ app.post("/api/drops/:id/install-tap", (req, res) => {
 app.delete("/api/drops/:id", (req, res) => {
   const ok = store.deleteDrop(
     req.params.id,
-    req.get("X-Gamma-Player") || req.body?.playerId
+    req.get("X-AirShare-Player") || req.body?.playerId
   );
   if (!ok) return res.status(404).json({ ok: false, error: "not found" });
   res.json({ ok: true });
@@ -250,10 +250,10 @@ app.use((err, _req, res, _next) => {
 
 if (require.main === module) {
   app.listen(PORT, HOST, () => {
-    console.log(`Gamma listening on http://${HOST}:${PORT}`);
+    console.log(`AirShare listening on http://${HOST}:${PORT}`);
     if (!PUBLIC_BASE) {
       console.log(
-        "Tip: set GAMMA_PUBLIC_BASE=https://your.host for real Safari OTA"
+        "Tip: set AIRSHARE_PUBLIC_BASE=https://your.host for real Safari OTA"
       );
     }
   });

@@ -5,7 +5,7 @@ const CATALOG = [
   {
     id: "first_upload",
     title: "Payload Armed",
-    blurb: "Upload your first IPA to Gamma.",
+    blurb: "Upload your first IPA to AirShare.",
     xp: 100,
     icon: "▲",
     test: (s) => s.uploads >= 1,
@@ -69,14 +69,14 @@ const CATALOG = [
   {
     id: "callsign",
     title: "Callsign Locked",
-    blurb: "Set your Gamma callsign.",
+    blurb: "Set your AirShare callsign.",
     xp: 40,
     icon: "◎",
     test: (s) => Boolean(s.callsign),
   },
   {
     id: "level_5",
-    title: "Gamma Clearance",
+    title: "AirShare Clearance",
     blurb: "Reach courier level 5.",
     xp: 300,
     icon: "✧",

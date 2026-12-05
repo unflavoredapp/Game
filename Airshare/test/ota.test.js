@@ -13,18 +13,18 @@ const { parseIpa, buildManifest, itmsServicesUrl } = require("../server/ota");
 function makeFakeIpa(dir) {
   const zip = new AdmZip();
   const info = {
-    CFBundleIdentifier: "app.gamma.test",
-    CFBundleDisplayName: "GammaTest",
-    CFBundleName: "GammaTest",
+    CFBundleIdentifier: "app.airshare.test",
+    CFBundleDisplayName: "AirshareTest",
+    CFBundleName: "AirshareTest",
     CFBundleShortVersionString: "2.4",
     CFBundleVersion: "42",
   };
   zip.addFile(
-    "Payload/GammaTest.app/Info.plist",
+    "Payload/AirshareTest.app/Info.plist",
     Buffer.from(plist.build(info), "utf8")
   );
-  zip.addFile("Payload/GammaTest.app/PkgInfo", Buffer.from("APPL????"));
-  const out = path.join(dir, "GammaTest.ipa");
+  zip.addFile("Payload/AirshareTest.app/PkgInfo", Buffer.from("APPL????"));
+  const out = path.join(dir, "AirshareTest.ipa");
   zip.writeZip(out);
   return out;
 }
@@ -34,7 +34,7 @@ describe("ota helpers", () => {
   let ipa;
 
   before(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gamma-"));
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "airshare-"));
     ipa = makeFakeIpa(tmp);
   });
 
@@ -44,43 +44,43 @@ describe("ota helpers", () => {
 
   it("parses Info.plist from IPA", () => {
     const meta = parseIpa(ipa);
-    assert.equal(meta.bundleId, "app.gamma.test");
-    assert.equal(meta.title, "GammaTest");
+    assert.equal(meta.bundleId, "app.airshare.test");
+    assert.equal(meta.title, "AirshareTest");
     assert.equal(meta.version, "2.4");
     assert.equal(meta.hasPlist, true);
   });
 
   it("builds Apple OTA manifest", () => {
     const xml = buildManifest({
-      ipaUrl: "https://gamma.example/d/abc/app.ipa",
-      bundleId: "app.gamma.test",
-      title: "GammaTest",
+      ipaUrl: "https://airshare.example/d/abc/app.ipa",
+      bundleId: "app.airshare.test",
+      title: "AirshareTest",
       version: "2.4",
     });
     assert.match(xml, /software-package/);
-    assert.match(xml, /app\.gamma\.test/);
-    assert.match(xml, /https:\/\/gamma\.example\/d\/abc\/app\.ipa/);
+    assert.match(xml, /app\.airshare\.test/);
+    assert.match(xml, /https:\/\/airshare\.example\/d\/abc\/app\.ipa/);
     const parsed = plist.parse(xml);
-    assert.equal(parsed.items[0].metadata.title, "GammaTest");
+    assert.equal(parsed.items[0].metadata.title, "AirshareTest");
   });
 
   it("builds itms-services URL", () => {
-    const u = itmsServicesUrl("https://gamma.example/d/abc/manifest.plist");
+    const u = itmsServicesUrl("https://airshare.example/d/abc/manifest.plist");
     assert.ok(u.startsWith("itms-services://?action=download-manifest&url="));
     assert.match(u, /manifest\.plist/);
   });
 });
 
-describe("gamma HTTP", () => {
+describe("airshare HTTP", () => {
   let tmp;
   let server;
   let base;
   let ipa;
 
   before(async () => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gamma-http-"));
-    process.env.GAMMA_DATA = tmp;
-    process.env.GAMMA_PUBLIC_BASE = "https://gamma.test";
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "airshare-http-"));
+    process.env.AIRSHARE_DATA = tmp;
+    process.env.AIRSHARE_PUBLIC_BASE = "https://airshare.test";
     delete require.cache[require.resolve("../server/index")];
     delete require.cache[require.resolve("../server/store")];
     const { app } = require("../server/index");
@@ -103,21 +103,21 @@ describe("gamma HTTP", () => {
   it("health + upload + manifest", async () => {
     const health = await fetch(`${base}/health`).then((r) => r.json());
     assert.equal(health.ok, true);
-    assert.equal(health.service, "gamma");
+    assert.equal(health.service, "airshare");
 
     const fd = new FormData();
     const buf = fs.readFileSync(ipa);
-    fd.append("ipa", new Blob([buf]), "GammaTest.ipa");
+    fd.append("ipa", new Blob([buf]), "AirshareTest.ipa");
     fd.append("callsign", "TESTPILOT");
 
     const up = await fetch(`${base}/api/upload`, {
       method: "POST",
-      headers: { "X-Gamma-Player": "player-test-1" },
+      headers: { "X-Airshare-Player": "player-test-1" },
       body: fd,
     }).then((r) => r.json());
 
     assert.equal(up.ok, true);
-    assert.equal(up.drop.bundleId, "app.gamma.test");
+    assert.equal(up.drop.bundleId, "app.airshare.test");
     assert.ok(up.drop.installUrl.startsWith("itms-services://"));
     assert.equal(up.drop.httpsReady, true);
     assert.ok(up.player.unlocked.includes("first_upload"));
@@ -126,13 +126,13 @@ describe("gamma HTTP", () => {
     const plistRes = await fetch(`${base}/d/${up.drop.id}/manifest.plist`);
     assert.equal(plistRes.status, 200);
     const xml = await plistRes.text();
-    assert.match(xml, /https:\/\/gamma\.test\/d\//);
+    assert.match(xml, /https:\/\/airshare\.test\/d\//);
 
     const tap = await fetch(`${base}/api/drops/${up.drop.id}/install-tap`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Gamma-Player": "player-test-1",
+        "X-Airshare-Player": "player-test-1",
       },
       body: "{}",
     }).then((r) => r.json());

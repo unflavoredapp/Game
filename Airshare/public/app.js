@@ -1,5 +1,5 @@
-const PLAYER_KEY = "gamma.playerId";
-const CALLSIGN_KEY = "gamma.callsign";
+const PLAYER_KEY = "airshare.playerId";
+const CALLSIGN_KEY = "airshare.callsign";
 
 function playerId() {
   let id = localStorage.getItem(PLAYER_KEY);
@@ -10,9 +10,17 @@ function playerId() {
   return id;
 }
 
+/** Pretty Device Pass like AS-3BXVVV-TY from the stable player id. */
+function devicePassFromId(id) {
+  const hex = String(id).replace(/[^a-f0-9]/gi, "").toUpperCase().padEnd(12, "0");
+  const a = hex.slice(0, 6);
+  const b = hex.slice(6, 8);
+  return `AS-${a}-${b}`;
+}
+
 function headers(extra = {}) {
   return {
-    "X-Gamma-Player": playerId(),
+    "X-AirShare-Player": playerId(),
     ...extra,
   };
 }
@@ -69,6 +77,9 @@ function applyPlayer(player, unlocked = []) {
   if (!player) return;
   document.getElementById("lvl").textContent = `L${player.level}`;
   document.getElementById("callsign").textContent = player.callsign || "RECRUIT";
+  document.getElementById("device-pass-code").textContent = devicePassFromId(
+    player.id || playerId()
+  );
   const pct = Math.min(
     100,
     Math.round((player.xpInto / Math.max(1, player.xpNext)) * 100)
@@ -153,7 +164,7 @@ function showArmed(drop) {
   if (!drop.httpsReady) {
     hint.className = "hint warn";
     hint.textContent =
-      "This origin is not HTTPS. Safari will only install when GAMMA_PUBLIC_BASE points at an https URL (or you terminate TLS in front of Gamma).";
+      "This origin is not HTTPS. Safari will only install when AIRSHARE_PUBLIC_BASE points at an https URL (or you terminate TLS in front of AirShare).";
   } else {
     hint.className = "hint";
     hint.textContent =
@@ -313,6 +324,9 @@ document.getElementById("refresh-drops").addEventListener("click", () => {
 
 wireUpload();
 wireCallsign();
+document.getElementById("device-pass-code").textContent = devicePassFromId(
+  playerId()
+);
 refreshMe()
   .then(refreshDrops)
   .then(loadDropFromPath)

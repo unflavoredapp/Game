@@ -1,8 +1,10 @@
-# GAMMA
+# AirShare
 
 **IPA web sideloading that actually works** — wrapped as a courier game.
 
-Upload a signed `.ipa`, Gamma parses `Info.plist`, serves Apple’s OTA install manifest, and hands you a real `itms-services://` link. Safari on the iPhone installs it over the air. Around that: callsigns, XP, levels, and hangar achievements.
+Upload a signed `.ipa`, AirShare parses `Info.plist`, serves Apple’s OTA install manifest, and hands you a real `itms-services://` link. Safari on the iPhone installs it over the air. Around that: Device Pass, callsigns, XP, levels, and hangar achievements.
+
+Brand assets under `public/brand/` (icon, mark, onboarding refs).
 
 | Piece | Path |
 |------|------|
@@ -13,7 +15,7 @@ Upload a signed `.ipa`, Gamma parses `Info.plist`, serves Apple’s OTA install 
 ## Run
 
 ```sh
-cd Gamma
+cd Airshare
 cp .env.example .env
 npm install
 npm start
@@ -23,25 +25,25 @@ Open `http://127.0.0.1:3050`.
 
 ### Real Safari installs
 
-Apple’s installer only accepts **HTTPS** manifests. Point a reverse proxy (Caddy, nginx, Cloudflare) at Gamma and set:
+Apple’s installer only accepts **HTTPS** manifests. Point a reverse proxy at AirShare and set:
 
 ```sh
-GAMMA_PUBLIC_BASE=https://your.domain
+AIRSHARE_PUBLIC_BASE=https://your.domain
 ```
 
 Then arm a payload and tap **Install on iPhone** in Safari (not Chrome / in-app browsers).
 
-### Signing rules (unchanged by Gamma)
+### Signing rules (unchanged by AirShare)
 
 - **Ad Hoc / Development** — device UDID must be in the provisioning profile  
 - **Enterprise** — valid in-house cert  
 - **Unsigned / App Store IPA** — iOS will refuse (“Unable to Install”)
 
-Gamma hosts and manifests; it does not resign binaries.
+AirShare hosts and manifests; it does not resign binaries.
 
 ## Achievements
 
-Uploads, manifests, install taps, heavy payloads, night ops, and clearance levels unlock hangar badges and XP. Progress is stored per player id on the relay (`data/db.json`).
+Uploads, manifests, install taps, heavy payloads, night ops, and clearance levels unlock hangar badges and XP. Progress is stored per Device Pass / player id on the relay (`data/db.json`).
 
 ## Tests
 

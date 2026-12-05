@@ -6,30 +6,30 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0a120e" />
+    <meta name="theme-color" content="#0b0b0d" />
     <meta name="color-scheme" content="dark" />
-    <title>GAMMA — OTA drops</title>
+    <title>AirShare — OTA drops</title>
     <meta
       name="description"
-      content="Gamma: real IPA over-the-air installs, wrapped as a courier game with achievements."
+      content="AirShare: sign, package, and install IPAs over the air — with courier XP and hangar achievements."
     />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon.jpg" />
+    <link rel="apple-touch-icon" href="/icon.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Sora:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Sora:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="scanlines" aria-hidden="true"></div>
-    <div class="grid-glow" aria-hidden="true"></div>
+    <div class="confetti" aria-hidden="true"></div>
 
     <header class="hud-top">
       <a class="mark" href="/">
-        <img src="/icon.svg" width="28" height="28" alt="" />
-        <span>GAMMA</span>
+        <img src="/brand/mark.png" width="32" height="32" alt="" />
+        <span>AirShare</span>
       </a>
       <div class="player-chip" id="player-chip">
         <span class="lvl" id="lvl">L1</span>
@@ -45,18 +45,19 @@
 
     <main>
       <section class="hero" id="top">
-        <div class="hero-field" aria-hidden="true">
-          <div class="radar"></div>
-          <div class="particle p1"></div>
-          <div class="particle p2"></div>
-          <div class="particle p3"></div>
+        <div class="hero-bleed" aria-hidden="true">
+          <img src="/brand/icon.jpg" alt="" class="hero-bleed-img" />
+          <div class="hero-bleed-shade"></div>
         </div>
         <div class="hero-copy">
-          <p class="eyebrow">Courier clearance</p>
-          <h1 class="brand-hero">GAMMA</h1>
+          <p class="eyebrow">Web OTA · hangar clears</p>
+          <h1 class="brand-hero">
+            <img src="/brand/mark.png" alt="" class="brand-mark" />
+            <span>AirShare</span>
+          </h1>
           <p class="lede">
-            Arm a signed IPA. Safari installs it over the air. Earn drops,
-            XP, and hangar badges for real payloads.
+            Sign anything. Drop it over the air. Earn XP and hangar badges for
+            real IPA installs.
           </p>
           <div class="cta-row">
             <a class="btn primary" href="#hangar">Arm a drop</a>
@@ -65,10 +66,24 @@
         </div>
       </section>
 
+      <section class="pass-strip" id="device-pass">
+        <div class="pass-card">
+          <div class="pass-copy">
+            <span class="pass-label">DEVICE PASS</span>
+            <strong id="device-pass-code">AS-······-··</strong>
+            <p class="pass-hint">Local courier ID for this browser · no account</p>
+          </div>
+          <img src="/brand/icon.jpg" alt="" class="pass-phone" />
+        </div>
+      </section>
+
       <section class="hangar" id="hangar">
         <div class="section-head">
           <h2>Hangar</h2>
-          <p>Upload a device-signed <code>.ipa</code>. Gamma writes the OTA manifest and an <code>itms-services</code> install link.</p>
+          <p>
+            Upload a device-signed <code>.ipa</code>. AirShare writes the OTA
+            manifest and an <code>itms-services</code> install link.
+          </p>
         </div>
 
         <form id="upload-form" class="dropzone" autocomplete="off">
@@ -83,7 +98,10 @@
           <button type="button" class="dz-hit" id="dz-hit">
             <span class="dz-glyph" aria-hidden="true">⊕</span>
             <span class="dz-title">Drop IPA to arm</span>
-            <span class="dz-sub">or tap to browse · up to 500&nbsp;MB · Ad Hoc / Enterprise / Dev signed</span>
+            <span class="dz-sub"
+              >or tap to browse · up to 500&nbsp;MB · Ad Hoc / Enterprise / Dev
+              signed</span
+            >
           </button>
           <div class="dz-file" id="dz-file" hidden>
             <span id="dz-name"></span>
@@ -114,10 +132,25 @@
         <div id="drops" class="drops" aria-live="polite"></div>
       </section>
 
+      <section class="pillars">
+        <article>
+          <h3>Local history</h3>
+          <p>Drops and badges stick to your Device Pass on this relay.</p>
+        </article>
+        <article>
+          <h3>Real OTA</h3>
+          <p>Apple <code>itms-services</code> manifests — not a mock installer.</p>
+        </article>
+        <article>
+          <h3>Hangar clears</h3>
+          <p>XP, levels, and achievements for every armed payload.</p>
+        </article>
+      </section>
+
       <section class="achievements" id="achievements">
         <div class="section-head">
           <h2>Achievements</h2>
-          <p>Unlocks stick to your callsign on this relay.</p>
+          <p>Unlocks stick to your callsign / Device Pass on this relay.</p>
         </div>
         <div id="achieve-grid" class="achieve-grid"></div>
       </section>
@@ -125,12 +158,21 @@
       <section class="howto" id="howto">
         <div class="section-head">
           <h2>How OTA works</h2>
-          <p>Real Apple wireless install — not a mock.</p>
+          <p>Real Apple wireless install — Safari + HTTPS.</p>
         </div>
         <ol class="steps">
-          <li>Sign the IPA for the target device (Ad Hoc with UDID, Development, or Enterprise).</li>
-          <li>Arm it here. Gamma parses <code>Info.plist</code> and serves a plist manifest.</li>
-          <li>Open the install link in <strong>Safari</strong> on the iPhone (HTTPS required).</li>
+          <li>
+            Sign the IPA for the target device (Ad Hoc with UDID, Development, or
+            Enterprise).
+          </li>
+          <li>
+            Arm it here. AirShare parses <code>Info.plist</code> and serves a
+            plist manifest.
+          </li>
+          <li>
+            Open the install link in <strong>Safari</strong> on the iPhone
+            (HTTPS required).
+          </li>
           <li>Trust the developer / enable Developer Mode if iOS asks.</li>
         </ol>
       </section>
@@ -155,11 +197,16 @@
     </dialog>
 
     <footer class="foot">
-      <span>GAMMA</span>
+      <a class="foot-brand" href="/">
+        <img src="/brand/mark.png" width="22" height="22" alt="" />
+        AirShare
+      </a>
+      <span class="sep">·</span>
+      <a href="https://airshare.lol" rel="noreferrer" target="_blank">AirShare.lol</a>
+      <span class="sep">·</span>
+      <a href="https://delvek.net" rel="noreferrer" target="_blank">DELvEK.net</a>
       <span class="sep">·</span>
       <a href="/health">health</a>
-      <span class="sep">·</span>
-      <span>OTA needs Safari + HTTPS</span>
     </footer>
 
     <script src="/app.js" type="module"></script>
