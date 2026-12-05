@@ -1,13 +1,22 @@
 import { TILE, VIEW_H, VIEW_W } from "./config.js";
 import {
+  applyCondition,
+  conditionMoveMul,
+  hasCondition,
+  tickConditions,
+  CONDITIONS,
+} from "./conditions.js";
+import {
   angleTo,
   applyItem,
   clamp,
   createBullet,
   createEnemy,
+  createXpOrb,
   damagePlayer,
   dist,
   gainXp,
+  pushLog,
   rollDrop,
   weaponProfile,
 } from "./entities.js";
@@ -32,6 +41,7 @@ export class World {
     this.enemies = [];
     this.bullets = [];
     this.loot = [];
+    this.orbs = [];
     this.floats = [];
     this.particles = [];
     this.wave = 0;
@@ -49,6 +59,7 @@ export class World {
     const n = this.map.nexusRect;
     this.player.x = n.x + n.w / 2;
     this.player.y = n.y + n.h / 2 + 24;
+    pushLog(this.player, "Nexus safe zone — enter the portal", "info");
     this.hooks.onToast?.("Nexus — walk into the portal");
   }
 
@@ -57,28 +68,33 @@ export class World {
     this.portalFrame = Math.floor(this.elapsed * 4);
     const p = this.player;
 
-    // Regen (VIT / WIS)
+    // Regen (VIT / WIS) — bleed overrides feel
     p.hp = Math.min(p.combat.maxHp, p.hp + p.combat.vit * 0.35 * dt);
     p.mp = Math.min(p.combat.maxMp, p.mp + p.combat.wis * 0.45 * dt);
+    tickConditions(p, now, dt, (dmg) => {
+      this.float(p.x, p.y - 10, Math.ceil(dmg), "#ef5350");
+      if (!p.alive) this.killedBy = "Bleed";
+    });
 
+    const moveMul = conditionMoveMul(p, now);
     const mv = input.moveVector();
     const moving = Math.abs(mv.x) + Math.abs(mv.y) > 0;
     if (moving) {
       p.walkAcc += dt * 8;
       p.walkFrame = Math.floor(p.walkAcc) % 2;
-      const nx = p.x + mv.x * p.combat.move * 60 * dt;
-      const ny = p.y + mv.y * p.combat.move * 60 * dt;
+      const nx = p.x + mv.x * p.combat.move * moveMul * 60 * dt;
+      const ny = p.y + mv.y * p.combat.move * moveMul * 60 * dt;
       tryMove(this.map, p, nx, ny);
     }
 
     p.facing = angleTo(p, { x: input.mouse.worldX, y: input.mouse.worldY });
 
-    // Portal → open realm waves (shove player into the field so gods can reach you)
     if (!this.realmOpened && dist(p, this.map.portal) < this.map.portal.r) {
       this.realmOpened = true;
       this.player.inNexus = false;
       p.y = this.map.portal.y - TILE * 3;
       p.x = this.map.portal.x;
+      pushLog(p, "Entered the Realm — gods hunt here", "warn");
       this.hooks.onToast?.("Entered the Realm");
       this.spawnWave(true);
     }
@@ -86,6 +102,7 @@ export class World {
     if (input.wantsShoot() && now - p.lastShot >= p.combat.fireDelay) {
       this.playerShoot(now);
       p.lastShot = now;
+      p.attackUntil = now + 120;
     }
     if (input.wantsAbility() && now - p.lastAbility >= 400) {
       this.playerAbility(now);
@@ -97,6 +114,7 @@ export class World {
     this.updateEnemies(dt, now);
     this.updateBullets(dt, now);
     this.updateLoot(now);
+    this.updateOrbs(dt);
     this.updateFloats(dt);
     this.updateParticles(dt);
 
@@ -131,6 +149,11 @@ export class World {
 
   playerAbility(now) {
     const p = this.player;
+    if (hasCondition(p, "quiet", now)) {
+      pushLog(p, "Quiet — ability blocked", "warn");
+      this.hooks.onToast?.("Quiet!");
+      return;
+    }
     const cost = p.classId === "wizard" ? 40 : p.classId === "priest" ? 35 : 30;
     if (p.mp < cost) {
       this.hooks.onToast?.("Not enough MP");
@@ -139,8 +162,8 @@ export class World {
     p.mp -= cost;
 
     if (p.classId === "knight") {
-      // Shield stun pulse — brief invuln + knock contact clear
       p.invulnUntil = now + 700;
+      applyCondition(p, "armored", 1200, now, 1);
       this.burst(p.x, p.y, p.color, 16);
       for (const e of this.enemies) {
         if (dist(e, p) < 70) {
@@ -308,14 +331,15 @@ export class World {
           x: e.x,
           y: e.y,
           angle,
-          speed: e.bulletSpeed,
+          speed: extra.speed ?? e.bulletSpeed,
           damage: e.bulletDamage,
           color: e.color,
           shape,
           r: 5,
           from: "enemy",
           ownerName: e.name,
-          ...extra,
+          effect: extra.effect || null,
+          life: extra.life,
         })
       );
     };
@@ -323,22 +347,36 @@ export class World {
     if (e.pattern === "shotgun") {
       for (let i = 0; i < e.pellets; i++) {
         const o = (i - (e.pellets - 1) / 2) * e.spread;
-        shoot(aim + o, "enemy");
+        shoot(aim + o, "enemy", { effect: { id: "slow", duration: 1400, power: 1 } });
       }
     } else if (e.pattern === "spiral") {
       e.angle += 0.5;
-      for (let i = 0; i < e.arms; i++) shoot(e.angle + (i * Math.PI * 2) / e.arms, "star");
+      for (let i = 0; i < e.arms; i++) {
+        shoot(e.angle + (i * Math.PI * 2) / e.arms, "star", {
+          effect: { id: "bleed", duration: 1600, power: 1 },
+        });
+      }
     } else if (e.pattern === "star") {
-      for (let i = 0; i < e.arms; i++) shoot(aim + (i * Math.PI * 2) / e.arms, "star");
+      for (let i = 0; i < e.arms; i++) {
+        shoot(aim + (i * Math.PI * 2) / e.arms, "star", {
+          effect: { id: "quiet", duration: 900, power: 1 },
+        });
+      }
     } else if (e.pattern === "ring") {
       for (let i = 0; i < e.arms; i++) {
-        shoot((i * Math.PI * 2) / e.arms, "ring", { life: 3000, speed: e.bulletSpeed });
+        shoot((i * Math.PI * 2) / e.arms, "ring", {
+          life: 3000,
+          speed: e.bulletSpeed,
+          effect: { id: "slow", duration: 1000, power: 1 },
+        });
       }
     } else if (e.pattern === "blink_shot") {
-      // teleport-ish: snap sideways then aimed shot
-      const side = aim + Math.PI / 2 * (Math.random() > 0.5 ? 1 : -1);
+      const side = aim + (Math.PI / 2) * (Math.random() > 0.5 ? 1 : -1);
       tryMove(this.map, e, e.x + Math.cos(side) * 40, e.y + Math.sin(side) * 40);
-      shoot(angleTo(e, p), "bolt", { speed: e.bulletSpeed + 1.2 });
+      shoot(angleTo(e, p), "bolt", {
+        speed: e.bulletSpeed + 1.2,
+        effect: { id: "quiet", duration: 700, power: 1 },
+      });
     } else if (e.pattern === "boss_medusa") {
       e.angle += 0.18;
       const rings = e.hp / e.maxHp > 0.5 ? 1 : 2;
@@ -391,12 +429,19 @@ export class World {
           }
         }
       } else if (p.alive && dist(b, p) < b.r + p.r) {
-        const dealt = damagePlayer(p, b.damage, now);
+        let raw = b.damage;
+        if (hasCondition(p, "armored", now)) raw *= 0.7;
+        const dealt = damagePlayer(p, raw, now);
         b.alive = false;
         if (dealt) {
           this.audio.hurt();
           this.float(p.x, p.y - 14, dealt, "#ff5252");
           this.burst(p.x, p.y, "#d62828", 5);
+          if (b.effect) {
+            applyCondition(p, b.effect.id, b.effect.duration, now, b.effect.power || 1);
+            const meta = CONDITIONS[b.effect.id];
+            if (meta) pushLog(p, `${meta.label} from ${b.ownerName || "shot"}`, "warn");
+          }
           if (!p.alive) this.killedBy = b.ownerName || "enemy fire";
         }
       }
@@ -410,18 +455,45 @@ export class World {
     if (e.god) this.player.godsKilled += 1;
     this.player.fame += e.fame;
     this.score += e.fame * 10;
-    gainXp(this.player, e.xp, (lvl) => {
-      this.audio.level();
-      this.hooks.onToast?.(`Level ${lvl}`);
-    });
+    pushLog(this.player, `Slain ${e.name} (+${e.fame} fame)`, e.god ? "good" : "info");
+    // XP orbs fly to player instead of instant dump
+    const chunks = Math.max(1, Math.min(5, Math.ceil(e.xp / 12)));
+    const each = Math.ceil(e.xp / chunks);
+    for (let i = 0; i < chunks; i++) {
+      this.orbs.push(
+        createXpOrb(e.x + (Math.random() - 0.5) * 20, e.y + (Math.random() - 0.5) * 20, each)
+      );
+    }
     if (Math.random() < (e.god ? 0.85 : 0.45) || e.boss) {
       this.loot.push(rollDrop(e.x, e.y, e.god));
     }
     if (e.boss) {
       this.loot.push(rollDrop(e.x + 16, e.y, true));
+      pushLog(this.player, "White Demon down — loot rains", "good");
       this.hooks.onToast?.("White Demon slain — loot rains");
     }
     this.burst(e.x, e.y, e.color, 16);
+  }
+
+  updateOrbs(dt) {
+    const p = this.player;
+    for (const o of this.orbs) {
+      if (!o.alive) continue;
+      const a = angleTo(o, p);
+      const d = dist(o, p);
+      const pull = d < 140 ? 180 : 40;
+      o.x += Math.cos(a) * pull * dt;
+      o.y += Math.sin(a) * pull * dt;
+      if (d < 14) {
+        o.alive = false;
+        gainXp(p, o.value, (lvl) => {
+          this.audio.level();
+          applyCondition(p, "inspired", 2500, performance.now(), 1);
+          this.hooks.onToast?.(`Level ${lvl}`);
+        });
+      }
+    }
+    this.orbs = this.orbs.filter((o) => o.alive);
   }
 
   updateLoot(now) {
@@ -484,6 +556,15 @@ export function drawWorld(ctx, world) {
   ctx.translate(-camera.x, -camera.y);
   drawMap(ctx, map, camera, world.portalFrame);
 
+  for (const o of world.orbs) {
+    ctx.beginPath();
+    ctx.fillStyle = "#b2ff59";
+    ctx.arc(o.x, o.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.stroke();
+  }
+
   for (const l of world.loot) {
     drawShadow(ctx, l.x, l.y, 0.55);
     drawSprite(ctx, getItemSprite(l.color, l.item.slot), l.x, l.y + Math.sin(performance.now() / 200 + l.x) * 2);
@@ -516,17 +597,41 @@ export function drawWorld(ctx, world) {
 
   if (p.alive) {
     drawShadow(ctx, p.x, p.y, 1);
-    const blinking = performance.now() < p.invulnUntil && Math.floor(performance.now() / 50) % 2;
+    const now = performance.now();
+    const blinking = now < p.invulnUntil && Math.floor(now / 50) % 2;
     if (!blinking) {
       const dir = dirFromAngle(p.facing);
-      const canvas = getPlayerSprite(p.color, p.accent, dir, p.walkFrame, p.classId);
+      const attackFrame = now < p.attackUntil ? 1 : p.walkFrame;
+      const canvas = getPlayerSprite(p.color, p.accent, dir, attackFrame, p.classId);
       drawSprite(ctx, canvas, p.x, p.y);
     }
-    // nameplate
-    ctx.fillStyle = "rgba(236,239,241,0.9)";
+    // nameplate + bars (RotMG-ish)
+    ctx.fillStyle = "rgba(236,239,241,0.95)";
     ctx.font = "bold 10px 'IBM Plex Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillText(`${p.className}  Lv${p.level}`, p.x, p.y - 28);
+    ctx.fillText(`${p.className}  Lv${p.level}`, p.x, p.y - 36);
+    const bw = 36;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(p.x - bw / 2, p.y - 30, bw, 3);
+    ctx.fillStyle = "#ef5350";
+    ctx.fillRect(p.x - bw / 2, p.y - 30, bw * (p.hp / p.combat.maxHp), 3);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(p.x - bw / 2, p.y - 26, bw, 3);
+    ctx.fillStyle = "#42a5f5";
+    ctx.fillRect(p.x - bw / 2, p.y - 26, bw * (p.mp / p.combat.maxMp), 3);
+
+    // condition pills
+    if (p.conditions?.length) {
+      let ox = p.x - ((p.conditions.length - 1) * 8) / 2;
+      for (const c of p.conditions) {
+        const meta = CONDITIONS[c.id];
+        ctx.fillStyle = meta?.color || "#fff";
+        ctx.fillRect(ox - 4, p.y + 18, 8, 8);
+        ctx.strokeStyle = "#000";
+        ctx.strokeRect(ox - 4, p.y + 18, 8, 8);
+        ox += 10;
+      }
+    }
   }
 
   for (const b of world.bullets) {

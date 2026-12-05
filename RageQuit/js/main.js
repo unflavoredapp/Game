@@ -1,4 +1,6 @@
 import { CLASSES, RARITY_COLOR } from "./config.js";
+import { CONDITIONS } from "./conditions.js";
+import { useBagItem } from "./entities.js";
 import { Game } from "./game.js";
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +51,7 @@ const game = new Game({
 });
 
 let lastClass = "knight";
+let lastPlayer = null;
 
 function startRun(classId) {
   lastClass = classId;
@@ -57,6 +60,7 @@ function startRun(classId) {
 }
 
 function updateHud(p) {
+  lastPlayer = p;
   const c = p.combat;
   $("hp-fill").style.transform = `scaleX(${Math.max(0, p.hp / c.maxHp)})`;
   $("mp-fill").style.transform = `scaleX(${Math.max(0, p.mp / c.maxMp)})`;
@@ -90,14 +94,29 @@ function updateHud(p) {
     bag.innerHTML = `<li class="empty"><span>Empty</span><b>—</b></li>`;
   } else {
     bag.innerHTML = p.bag
-      .slice(-6)
-      .reverse()
-      .map((item) => {
+      .map((item, index) => {
         const color = RARITY_COLOR[item.rarity] || RARITY_COLOR[0];
-        return `<li><span>${item.slot}</span><b style="color:${color}">${item.name}</b></li>`;
+        return `<li><button type="button" class="bag-item" data-index="${index}" title="Click to use/equip"><span>${item.slot}</span><b style="color:${color}">${item.name}</b></button></li>`;
       })
       .join("");
   }
+
+  const cond = $("conditions");
+  if (!p.conditions?.length) {
+    cond.innerHTML = "";
+  } else {
+    cond.innerHTML = p.conditions
+      .map((cnd) => {
+        const meta = CONDITIONS[cnd.id];
+        return `<span class="cond" style="--c:${meta?.color || "#fff"}">${meta?.label || cnd.id}</span>`;
+      })
+      .join("");
+  }
+
+  const log = $("combat-log");
+  log.innerHTML = (p.log || [])
+    .map((line) => `<li class="tone-${line.tone}">${line.text}</li>`)
+    .join("");
 }
 
 function updateMeta({ wave, kills, className, fame, realm }) {
@@ -131,6 +150,15 @@ function showDeath(stats) {
   `;
   show("death");
 }
+
+$("bag-list").addEventListener("click", (e) => {
+  const btn = e.target.closest(".bag-item");
+  if (!btn || !lastPlayer) return;
+  const index = Number(btn.dataset.index);
+  const msg = useBagItem(lastPlayer, index);
+  if (msg) showToast(msg);
+  updateHud(lastPlayer);
+});
 
 $("btn-enter").addEventListener("click", () => show("class"));
 $("btn-back-title").addEventListener("click", () => show("title"));

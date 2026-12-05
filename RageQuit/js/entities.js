@@ -64,12 +64,15 @@ export function createPlayer(classId, spawn) {
     lastShot: 0,
     lastAbility: 0,
     invulnUntil: 0,
+    attackUntil: 0,
     facing: 0,
     walkFrame: 0,
     walkAcc: 0,
     kills: 0,
     godsKilled: 0,
     damageTaken: 0,
+    conditions: [],
+    log: [],
     alive: true,
     inNexus: true,
   };
@@ -163,11 +166,30 @@ export function createBullet(opts) {
     from: opts.from,
     ownerName: opts.ownerName || null,
     pierce: opts.pierce || 0,
+    effect: opts.effect || null, // { id, duration, power }
     hit: new Set(),
     born: performance.now(),
     life: opts.life || 2200,
     alive: true,
   };
+}
+
+export function createXpOrb(x, y, value) {
+  return {
+    id: id(),
+    kind: "xporb",
+    x,
+    y,
+    value,
+    r: 5,
+    born: performance.now(),
+    alive: true,
+  };
+}
+
+export function pushLog(player, text, tone = "info") {
+  player.log.unshift({ text, tone, at: performance.now() });
+  if (player.log.length > 8) player.log.length = 8;
 }
 
 export function rollDrop(x, y, god = false) {
@@ -205,6 +227,7 @@ export function gainXp(player, amount, onLevel) {
     recomputeCombat(player);
     player.hp = player.combat.maxHp;
     player.mp = player.combat.maxMp;
+    pushLog(player, `Level up → ${player.level}`, "good");
     onLevel?.(player.level);
   }
 }
@@ -223,7 +246,8 @@ export function damagePlayer(player, raw, now) {
   return dmg;
 }
 
-export function applyItem(player, item) {
+export function applyItem(player, item, opts = {}) {
+  const { fromBag = false } = opts;
   if (item.slot === "potion") {
     if (item.maxHp) player.maxHp += item.maxHp;
     if (item.maxMp) player.maxMp += item.maxMp;
@@ -234,18 +258,43 @@ export function applyItem(player, item) {
     if (item.vit) player.vit += item.vit;
     if (item.wis) player.wis += item.wis;
     recomputeCombat(player);
-    return `Used ${item.name}`;
+    const msg = `Drunk ${item.name}`;
+    pushLog(player, msg, "loot");
+    return msg;
   }
   const slot = item.slot;
   if (["weapon", "ability", "armor", "ring"].includes(slot)) {
     const prev = player.gear[slot];
     player.gear[slot] = item;
     recomputeCombat(player);
-    if (prev) player.bag.push(prev);
-    return `Equipped ${item.name}`;
+    if (prev && !fromBag) player.bag.push(prev);
+    else if (prev && fromBag) player.bag.push(prev);
+    const msg = `Equipped ${item.name}`;
+    pushLog(player, msg, "loot");
+    return msg;
   }
   player.bag.push(item);
-  return `Bagged ${item.name}`;
+  const msg = `Bagged ${item.name}`;
+  pushLog(player, msg, "loot");
+  return msg;
+}
+
+/** Equip/use bag item by index; swaps gear back into bag */
+export function useBagItem(player, index) {
+  if (index < 0 || index >= player.bag.length) return null;
+  const item = player.bag.splice(index, 1)[0];
+  if (item.slot === "potion") return applyItem(player, item, { fromBag: true });
+  if (["weapon", "ability", "armor", "ring"].includes(item.slot)) {
+    const prev = player.gear[item.slot];
+    player.gear[item.slot] = item;
+    if (prev) player.bag.push(prev);
+    recomputeCombat(player);
+    const msg = `Equipped ${item.name}`;
+    pushLog(player, msg, "loot");
+    return msg;
+  }
+  player.bag.push(item);
+  return null;
 }
 
 export function weaponProfile(player) {
