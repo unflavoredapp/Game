@@ -1,5 +1,6 @@
 # Game
 
-Contains the audited **DELvEKBot** phone worker (`DELvEKBot/`).
+- **[`RageQuit/`](RageQuit/)** — RotMG-inspired browser bullet-hell (`RAGEQUIT`)
+- **[`DELvEKBot/`](DELvEKBot/)** — audited phone worker + VPS panel
 
-See [`DELvEKBot/README.md`](DELvEKBot/README.md) for install, contract, and audit fixes.
+See each folder’s README for run instructions.

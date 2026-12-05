@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAGEQUIT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">RAGEQUIT</div>
+      <div class="topbar-meta" id="run-meta" hidden>
+        <span id="meta-class"></span>
+        <span id="meta-wave"></span>
+        <span id="meta-kills"></span>
+      </div>
+    </header>
+
+    <main id="stage">
+      <!-- Title -->
+      <section class="screen" id="screen-title" data-active="true">
+        <div class="title-atmosphere" aria-hidden="true"></div>
+        <div class="title-block">
+          <p class="eyebrow">permadeath bullet realm</p>
+          <h1 class="logo">RAGEQUIT</h1>
+          <p class="tagline">Dodge. Loot. Die angry. Queue again.</p>
+          <button class="cta" id="btn-enter" type="button">Enter the Realm</button>
+          <p class="hint">WASD move · mouse aim · click / space shoot</p>
+        </div>
+      </section>
+
+      <!-- Class select -->
+      <section class="screen" id="screen-class" hidden>
+        <div class="class-wrap">
+          <h2>Choose your regret</h2>
+          <p class="sub">One life. Three ways to rage.</p>
+          <div class="class-grid" id="class-grid"></div>
+          <button class="cta cta-ghost" id="btn-back-title" type="button">Back</button>
+        </div>
+      </section>
+
+      <!-- Play -->
+      <section class="screen screen-play" id="screen-play" hidden>
+        <canvas id="game" width="960" height="540"></canvas>
+        <aside class="hud" id="hud">
+          <div class="stat">
+            <label>HP</label>
+            <div class="bar"><i id="hp-fill"></i></div>
+            <span id="hp-text">100/100</span>
+          </div>
+          <div class="stat">
+            <label>XP</label>
+            <div class="bar bar-xp"><i id="xp-fill"></i></div>
+            <span id="xp-text">Lv 1</span>
+          </div>
+          <div class="stat-row">
+            <div><label>ATK</label><b id="stat-atk">10</b></div>
+            <div><label>DEF</label><b id="stat-def">0</b></div>
+            <div><label>SPD</label><b id="stat-spd">5</b></div>
+          </div>
+        </aside>
+        <div class="toast" id="toast" hidden></div>
+      </section>
+
+      <!-- Death -->
+      <section class="screen" id="screen-death" hidden>
+        <div class="death-block">
+          <p class="eyebrow rage">you died</p>
+          <h2 class="death-title">RAGE QUIT</h2>
+          <p class="death-cause" id="death-cause">Slain by something mean.</p>
+          <ul class="death-stats" id="death-stats"></ul>
+          <div class="death-actions">
+            <button class="cta" id="btn-again" type="button">Queue Again</button>
+            <button class="cta cta-ghost" id="btn-menu" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>RotMG-inspired · single-player prototype</span>
+    </footer>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
