@@ -1,5 +1,11 @@
 import { CLASSES, RARITY_COLOR } from "./config.js";
 import { CONDITIONS } from "./conditions.js";
+import {
+  GROUND_BRUSHES,
+  OBJECT_BRUSHES,
+  listDungeons,
+} from "./dungeon.js";
+import { DungeonEditor } from "./editor.js";
 import { useBagItem } from "./entities.js";
 import { Game } from "./game.js";
 import { loadAssets, getPlayerSprite } from "./sprites.js";
@@ -11,6 +17,7 @@ const screens = {
   class: $("screen-class"),
   play: $("screen-play"),
   death: $("screen-death"),
+  editor: $("screen-editor"),
 };
 
 function show(name) {
@@ -68,14 +75,22 @@ const game = new Game({
   onMeta: updateMeta,
 });
 
+const editor = new DungeonEditor({
+  canvas: $("editor-canvas"),
+  onChange: syncEditorUi,
+  onStatus: (msg) => {
+    $("ed-status").textContent = msg;
+  },
+});
+
 let lastClass = "knight";
 let lastPlayer = null;
 
-async function startRun(classId) {
+async function startRun(classId, mapDoc = null) {
   lastClass = classId;
   show("play");
-  showToast("Loading OpenRealm sprites…");
-  await game.start(classId);
+  showToast(mapDoc ? `Playtesting ${mapDoc.name}…` : "Loading OpenRealm sprites…");
+  await game.start(classId, mapDoc);
 }
 
 function updateHud(p) {
@@ -170,6 +185,57 @@ function showDeath(stats) {
   show("death");
 }
 
+function refreshDungeonList() {
+  const sel = $("ed-list");
+  const list = listDungeons();
+  const active = editor.doc?.id;
+  sel.innerHTML = list
+    .map(
+      (d) =>
+        `<option value="${d.id}" ${d.id === active ? "selected" : ""}>${d.name} (${d.width}×${d.height})</option>`
+    )
+    .join("");
+}
+
+function renderBrushes() {
+  const host = $("ed-brushes");
+  const brushes = editor.layer === "0" ? GROUND_BRUSHES : OBJECT_BRUSHES;
+  host.innerHTML = "";
+  for (const b of brushes) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ed-brush";
+    btn.dataset.active = String(b.id === editor.brush);
+    btn.textContent = b.label;
+    btn.addEventListener("click", () => {
+      editor.setBrush(b.id);
+      renderBrushes();
+    });
+    host.appendChild(btn);
+  }
+}
+
+function syncEditorUi() {
+  if (!editor.doc) return;
+  $("ed-name").value = editor.doc.name;
+  $("ed-meta").textContent = `${editor.doc.width}×${editor.doc.height}${editor.dirty ? " · unsaved" : " · saved"}`;
+  $("ed-status").textContent = editor.status;
+  $("ed-layer").value = editor.layer;
+  $("ed-brush-size").value = String(editor.brushSize);
+  $("ed-brush-label").textContent = String(editor.brushSize);
+  $("ed-w").value = String(editor.doc.width);
+  $("ed-h").value = String(editor.doc.height);
+  $("ed-grid").checked = editor.showGrid;
+  refreshDungeonList();
+  renderBrushes();
+}
+
+async function openEditor() {
+  show("editor");
+  await editor.open();
+  syncEditorUi();
+}
+
 $("bag-list").addEventListener("click", (e) => {
   const btn = e.target.closest(".bag-item");
   if (!btn || !lastPlayer) return;
@@ -180,11 +246,78 @@ $("bag-list").addEventListener("click", (e) => {
 });
 
 $("btn-enter").addEventListener("click", () => show("class"));
+$("btn-editor").addEventListener("click", () => openEditor());
 $("btn-back-title").addEventListener("click", () => show("title"));
 $("btn-again").addEventListener("click", () => startRun(lastClass));
 $("btn-menu").addEventListener("click", () => {
   game.stop();
   show("title");
+});
+
+$("ed-back").addEventListener("click", () => show("title"));
+$("ed-save").addEventListener("click", () => {
+  editor.setName($("ed-name").value);
+  editor.save();
+  showToast("Dungeon saved — used for play runs");
+  syncEditorUi();
+});
+$("ed-new").addEventListener("click", () => {
+  editor.newBlank();
+  syncEditorUi();
+});
+$("ed-hall").addEventListener("click", () => {
+  editor.loadSeedHall();
+  syncEditorUi();
+});
+$("ed-delete").addEventListener("click", () => {
+  if (!confirm(`Delete “${editor.doc?.name}”?`)) return;
+  editor.removeCurrent();
+  syncEditorUi();
+});
+$("ed-export").addEventListener("click", () => editor.download());
+$("ed-import").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    await editor.uploadFile(file);
+    showToast(`Imported ${editor.doc.name}`);
+    syncEditorUi();
+  } catch (err) {
+    showToast(err.message || "Import failed");
+  }
+  e.target.value = "";
+});
+$("ed-play").addEventListener("click", () => {
+  editor.setName($("ed-name").value);
+  const doc = editor.save();
+  startRun(lastClass || "knight", structuredClone(doc));
+});
+$("ed-layer").addEventListener("change", (e) => {
+  editor.setLayer(e.target.value);
+  renderBrushes();
+});
+$("ed-brush-size").addEventListener("input", (e) => {
+  editor.setBrushSize(Number(e.target.value));
+  $("ed-brush-label").textContent = e.target.value;
+});
+$("ed-grid").addEventListener("change", (e) => {
+  editor.showGrid = e.target.checked;
+  editor.render();
+});
+$("ed-name").addEventListener("input", (e) => editor.setName(e.target.value));
+$("ed-list").addEventListener("change", (e) => {
+  editor.loadId(e.target.value);
+  syncEditorUi();
+});
+$("ed-resize").addEventListener("click", () => {
+  const w = Number($("ed-w").value) || 32;
+  const h = Number($("ed-h").value) || 32;
+  editor.resize(Math.max(8, Math.min(64, w)), Math.max(8, Math.min(64, h)));
+  syncEditorUi();
+});
+$("ed-fill").addEventListener("click", () => {
+  editor.fillLayer(editor.brush);
+  syncEditorUi();
 });
 
 renderClasses();

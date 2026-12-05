@@ -249,8 +249,8 @@ export function getTileSprite(kind, variant = 0) {
 
 export function getPropSprite(kind, frame = 0) {
   if (kind === "torch") {
-    // Misc row 4 trees / lit props — use candle-ish gem + tree pulse
-    return cell("misc", 4 + (frame % 2), 4, 8, SCALE_TILE, `prop:torch:${frame % 2}`);
+    // Wall candle on misc row 6 (OpenRealm)
+    return cell("misc", 4, 6, 8, SCALE_TILE, `prop:torch:${frame % 2}`);
   }
   if (kind === "bush") return cell("misc", 1, 4, 8, SCALE_TILE, "prop:bush");
   if (kind === "rock") return cell("misc", 0, 5, 8, SCALE_TILE, "prop:rock");

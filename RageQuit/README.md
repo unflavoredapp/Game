@@ -40,10 +40,19 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 | Fame | Earned per kill; locked on the RAGE QUIT death screen |
 | Combat log | Recent kills, conditions, equips shown in the HUD |
 
-## Art (OpenRealm / GraveBound)
+## Art (custom OpenRealm / GraveBound)
 
 Primary sprites come from **[openrealm-legacy](https://github.com/ruusey/openrealm-legacy)** / GraveBound game-data
-(classes, enemies, tiles, portals, projectiles) — used with permission of the copyright holder.
-Sheets live in `assets/openrealm/` (see `ATTRIBUTION.md` there).
+— **your custom assets**, used with permission. Sheets live in `assets/openrealm/`.
 
-Older CC0 packs remain under `assets/open/` as fallbacks but are no longer wired into the renderer.
+## Dungeon editor
+
+Title screen → **Edit Dungeons**:
+
+- Layers: **0 Ground** + **1 Objects** (torch / bush / rock / flower / portal / spawn)
+- Brushes, brush size, grid, resize, fill
+- **Save Hall** stores to `localStorage` and marks the dungeon active for play
+- **Export / Import JSON** for sharing (`assets/dungeons/admins-only-hall.json` is the seed)
+- **Playtest** runs the current map immediately
+
+Active dungeon is also used when you **Choose Class** and start a run.

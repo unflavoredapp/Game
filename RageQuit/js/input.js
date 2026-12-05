@@ -7,6 +7,10 @@ export class Input {
     this.canvas = canvas;
 
     window.addEventListener("keydown", (e) => {
+      const tag = e.target?.tagName;
+      const typing =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable;
+      if (typing) return;
       if (!this.keys.has(e.code) && (e.code === "Space" || e.code === "ShiftLeft" || e.code === "KeyE")) {
         this._abilityEdge = true;
       }
@@ -15,7 +19,11 @@ export class Input {
         e.preventDefault();
       }
     });
-    window.addEventListener("keyup", (e) => this.keys.delete(e.code));
+    window.addEventListener("keyup", (e) => {
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+      this.keys.delete(e.code);
+    });
     window.addEventListener("blur", () => {
       this.keys.clear();
       this.mouse.down = false;

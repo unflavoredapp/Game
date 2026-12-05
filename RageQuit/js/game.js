@@ -25,19 +25,24 @@ export class Game {
     });
   }
 
-  async start(classId) {
+  async start(classId, mapDoc = null) {
     this.classId = classId;
     this.audio.ensure();
     await this.assetsPromise;
     if (!assetsReady()) {
-      this.ui.onToast?.("Missing Kenney sprites");
+      this.ui.onToast?.("Missing OpenRealm sprites");
       return;
     }
     const player = createPlayer(classId, { x: 0, y: 0 });
-    this.world = new World(player, this.audio, {
-      onToast: (msg) => this.ui.onToast?.(msg),
-      onWave: () => this.ui.onMeta?.(this.#meta()),
-    });
+    this.world = new World(
+      player,
+      this.audio,
+      {
+        onToast: (msg) => this.ui.onToast?.(msg),
+        onWave: () => this.ui.onMeta?.(this.#meta()),
+      },
+      mapDoc
+    );
     this.world.start();
     this.running = true;
     this.last = performance.now();

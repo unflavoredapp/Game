@@ -1,5 +1,20 @@
 import { TILE } from "./config.js";
+import {
+  getActiveDungeonId,
+  getDungeon,
+  mapFromDungeon,
+  ensureSeedDungeons,
+} from "./dungeon.js";
 import { drawSprite, getPortalSprite, getPropSprite, getTileSprite } from "./sprites.js";
+
+/** Prefer active custom dungeon; else procedural realm */
+export function buildPlayMap() {
+  ensureSeedDungeons();
+  const id = getActiveDungeonId();
+  const doc = id ? getDungeon(id) : null;
+  if (doc) return mapFromDungeon(doc);
+  return buildRealm();
+}
 
 /** 0 grassA, 1 grassB, 2 path, 3 stone, 4 nexus, 5 wall */
 export function buildRealm() {

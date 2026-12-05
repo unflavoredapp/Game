@@ -613,3 +613,215 @@ body {
   gap: 0.6rem;
   justify-content: center;
 }
+
+/* Title CTAs */
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: center;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Dungeon editor */
+.screen-editor {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.editor-shell {
+  display: grid;
+  gap: 0.65rem;
+  min-height: calc(100vh - 7rem);
+}
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.editor-title-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: baseline;
+}
+
+.ed-name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--ember);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  min-width: 12rem;
+  padding: 0.15rem 0.2rem;
+}
+
+.ed-name:focus {
+  outline: none;
+  border-bottom-color: var(--molten);
+}
+
+.ed-meta,
+.ed-status {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.ed-status {
+  color: #69f0ae;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ed-btn {
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  background: rgba(8, 6, 12, 0.7);
+  color: var(--bone);
+  cursor: pointer;
+}
+
+.ed-btn:hover,
+.ed-btn:focus-visible {
+  border-color: var(--ember);
+  outline: none;
+}
+
+.ed-btn.primary {
+  background: var(--ember);
+  color: #1a1008;
+  border-color: var(--ember);
+  font-weight: 600;
+}
+
+.ed-btn.danger {
+  color: #ff8a80;
+  border-color: rgba(255, 138, 128, 0.35);
+}
+
+.ed-file {
+  display: inline-flex;
+  align-items: center;
+}
+
+.editor-body {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .editor-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.editor-side {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 0.75rem;
+}
+
+.editor-side label {
+  color: var(--ember);
+  margin-top: 0.25rem;
+}
+
+.editor-side select,
+.editor-side input[type="number"] {
+  width: 100%;
+  background: #0a0710;
+  color: var(--bone);
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 0.3rem;
+}
+
+.ed-brushes {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ed-brush {
+  text-align: left;
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--line);
+  background: #0a0710;
+  color: var(--bone);
+  cursor: pointer;
+}
+
+.ed-brush[data-active="true"] {
+  border-color: var(--molten);
+  color: var(--molten);
+}
+
+.ed-check {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--muted) !important;
+}
+
+.ed-resize {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.ed-help {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.editor-canvas-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(45deg, #0d0a12 25%, transparent 25%),
+    linear-gradient(-45deg, #0d0a12 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #0d0a12 75%),
+    linear-gradient(-45deg, transparent 75%, #0d0a12 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: #050308;
+}
+
+#editor-canvas {
+  display: block;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}

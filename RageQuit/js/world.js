@@ -20,7 +20,8 @@ import {
   rollDrop,
   weaponProfile,
 } from "./entities.js";
-import { blockedAt, buildRealm, drawMap, tryMove } from "./map.js";
+import { blockedAt, buildPlayMap, drawMap, tryMove } from "./map.js";
+import { mapFromDungeon } from "./dungeon.js";
 import {
   dirFromAngle,
   drawDamageText,
@@ -33,11 +34,11 @@ import {
 } from "./sprites.js";
 
 export class World {
-  constructor(player, audio, hooks = {}) {
+  constructor(player, audio, hooks = {}, mapDoc = null) {
     this.player = player;
     this.audio = audio;
     this.hooks = hooks;
-    this.map = buildRealm();
+    this.map = mapDoc ? mapFromDungeon(mapDoc) : buildPlayMap();
     this.enemies = [];
     this.bullets = [];
     this.loot = [];
@@ -56,11 +57,18 @@ export class World {
   }
 
   start() {
-    const n = this.map.nexusRect;
-    this.player.x = n.x + n.w / 2;
-    this.player.y = n.y + n.h / 2 + 24;
-    pushLog(this.player, "Nexus safe zone — enter the portal", "info");
-    this.hooks.onToast?.("Nexus — walk into the portal");
+    const spawn = this.map.spawn;
+    if (spawn) {
+      this.player.x = spawn.x;
+      this.player.y = spawn.y;
+    } else {
+      const n = this.map.nexusRect;
+      this.player.x = n.x + n.w / 2;
+      this.player.y = n.y + n.h / 2 + 24;
+    }
+    const label = this.map.name ? `Nexus — ${this.map.name}` : "Nexus safe zone — enter the portal";
+    pushLog(this.player, label, "info");
+    this.hooks.onToast?.(this.map.name ? `${this.map.name} — enter the portal` : "Nexus — walk into the portal");
   }
 
   update(dt, input, now) {
